@@ -61,7 +61,7 @@
                                 </div>
                                 <div class="grid_9 alpha grid-header">
                                     <div class="header-center">
-                                        <span class="address header-center__item"><i class="fa fa-map-marker address-icon" aria-hidden="true"></i>108811, Москва, р-н Коммунарка, д. Саларьево <br> ул. Московская, д. 10, 2 этаж, офис 24</span>
+                                        <span class="address header-center__item"><i class="fa fa-map-marker address-icon" aria-hidden="true"></i>Москва, Научный проезд, 6, <br> офис №307</span>
                                         <a class="fancy-form sendmail header-center__item" href="mailto:maskaprint@mail.ru">Написать письмо</a>
                                         <div class="wrc-hrs header-center__item">
                                             <span class="wrc-hrs__text">Время работы:<br>пн-пт:</span>
