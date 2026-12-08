@@ -20,7 +20,7 @@
 ## 2. Тема оформления
 
 - **Активная тема (`template` и `stylesheet`):** **`poloray`** (`wp-content/themes/poloray`, версия `1.3.1`)
-- **Дочерняя тема (Child Theme):** не используется — все кастомные правки и шаблоны (`header.php`, `footer.php` с подключением `/slick/`, `/wp-content/uploads/sbox/`, шорткодами форм CF7 `914`/`946` и целями аналитики и др.) внесены непосредственно в `wp-content/themes/poloray`.
+- **Дочерняя тема (Child Theme):** не используется — все кастомные правки и шаблоны (`header.php`, `footer.php` с подключением `/slick/`, `/wp-content/uploads/sbox/`, шорткодами форм CF7 `914`/`946` и целями аналитики и др.) внесены непосредственно в `wp-content/themes/poloray`. *(Примечание: в `footer.php` указан шорткод `[contact-form-7 id="946" title="Сообщение"]`, где `946` — историческая ревизия `rev`, а реальная форма CF7 «Сообщение» в БД имеет ID `943`, которую CF7 подбирает по `title`.)*
   > [!CAUTION]
   > **СТРОГО ЗАПРЕЩЕНО обновлять тему `poloray`** через `wp-admin` или `wp theme update` (в панели WordPress у неё отображается доступное обновление), так как обновление перезапишет кастомные шаблоны темы.
 - В `wp-content/themes/` также лежит много неактивных тем (`busiprof`, `lawyeria-lite`, `lazyprof`, `one-page-express`, `rara-academic`, `twenty*`).

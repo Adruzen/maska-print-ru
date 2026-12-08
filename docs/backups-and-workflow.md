@@ -92,7 +92,7 @@
   - Плагин `morf-recaptcha` использует ключи reCAPTCHA, привязанные к домену `maska-print.ru` (на домене `h906171815.nichost.ru` виджет капчи может сообщать об ошибке домена при проверке форм).
   - В шаблоне `wp-content/themes/poloray/footer.php` (строка 35) ссылка «Карта сайта» жёстко зашита на `http://maska-print.ru/karta-sajta/`.
   - В `custom/calculator.css` (строка 12) жёстко указан URL `background-image: url(http://maska-print.ru/custom/banner-back.jpg) !important;` — на Staging фон загружается с боевого домена (учитывать при проверке стилей и возможном переходе на HTTPS).
-  - В базе данных Staging после `wp search-replace` ожидаемо сохраняются email-адреса `<wordpress@maska-print.ru>` в метаполях форм `Contact Form 7` (`_mail` / `_mail_2`, ID `913`, `914`, `943`) и текстовые упоминания домена `maska-print.ru` на странице ID `324` — это штатно и не является ошибкой замены домена.
+  - В базе данных Staging после `wp search-replace` ожидаемо сохраняются email-адреса `<wordpress@maska-print.ru>` в метаполях форм `Contact Form 7` (`_mail` / `_mail_2`, ID `913`, `914`, `943`) и `post_content` формы `913`, текстовые упоминания домена `maska-print.ru` на странице ID `324` (и её ревизиях), а также серверные пути `/home/h906171815/maska-print.ru/docs/...` в `wp_options` (`recently_edited`, `_transient_dirsize_cache`) — это штатно и не является ошибкой `search-replace`.
 
 ### 3.2. Технические правила работы со Staging
 
@@ -114,7 +114,7 @@
 ### 3.3. Команды синхронизации и выкладки (Production ↔ Staging ↔ `./site/`)
 
 #### 3.3.1. Обновить Staging свежей копией с Production (`Production → Staging` по SSH, без потери `stage_admin`)
-*(Скрипт сохраняет конфиг, защиту `.htaccess`, `robots.txt` и почтовую изоляцию Staging — включая `--filter='P /wp-content/mu-plugins/'`, чтобы не было предупреждения `cannot delete non-empty directory`, и `--exclude='/wp-content/autoptimize_404_handler.php'`, так как этот файл содержит абсолютный путь окружения, удаляется при `wp autoptimize clear` и пересоздаётся локально на каждом окружении (в Git он не хранится); затем в памяти считывает хэш пароля `stage_admin`, переливает свежий дамп боевой БД в `h906171815_stage`, выполняет `search-replace`, возвращает `stage_admin` и сбрасывает кэш.)*
+*(Скрипт сохраняет конфиг, защиту `.htaccess`, `robots.txt` и почтовую изоляцию Staging — включая `--filter='P /wp-content/mu-plugins/'`, чтобы не было предупреждения `cannot delete non-empty directory`, и `--exclude='/wp-content/autoptimize_404_handler.php'`, так как этот файл содержит абсолютный путь окружения, удаляется при `wp autoptimize clear` и пересоздаётся локально на каждом окружении (в Git он не хранится); также он исключает возможные конфиги/секреты (`.env*`, `.htpasswd`, `wp-config-local.php`), `/test/` и `/custom/isbn-manager.php`, поэтому правки последних двух с Production на Staging автоматически не переносятся; затем в памяти считывает хэш пароля `stage_admin`, переливает свежий дамп боевой БД в `h906171815_stage`, выполняет `search-replace`, возвращает `stage_admin` и сбрасывает кэш.)*
 ```bash
 ssh maska-host 'bash -se' << 'EOF'
 set -euo pipefail
@@ -127,6 +127,10 @@ STAGE_DOCS="/home/h906171815/h906171815.nichost.ru/docs"
 # 2. Файлы (сохраняем конфиг, защиту и почтовую изоляцию Staging)
 rsync -a --delete \
   --exclude='/wp-config.php' \
+  --exclude='/wp-config-local.php' \
+  --exclude='.env*' \
+  --exclude='.htpasswd' \
+  --exclude='*.htpasswd' \
   --exclude='/.htaccess' \
   --exclude='/robots.txt' \
   --exclude='/test/' \
@@ -230,8 +234,8 @@ rsync -rltz --delete maska-host:/home/h906171815/h906171815.nichost.ru/docs/wp-c
 ```
 - **Нюанс работы с `site/custom/` и `site/test/`:**
   - В Git (`site/custom/`, `site/test/`) хранится **боевой** код (кроме `site/custom/isbn-manager.php` с открытыми паролями к старой БД и дампов `custom/db-backup-*.sql`).
-  - На Staging каталог `docs/test/` закрыт через `docs/test/.htaccess` (`Require all denied`), а прямые вызовы `mail()` в `test/*.php`, `test/calculator.html` и `custom/isbn-manager.php` заменены на безопасное логирование (в `test/` используется одноаргументный `error_log(...)`, в `custom/isbn-manager.php` — запись в `logs/staging-mail.log`). Поэтому статические JS/CSS-файлы (например, `custom/pricing.js`, `custom/calculator.css`) можно переносить пофайлово, но **никогда не копируйте `test/` или `custom/` целиком (и не применяйте к ним `rsync --delete`) со Staging на Production**:
-    - для правок `site/test/` берите боевой код из `./site/test/` (или напрямую с Production), сохраняя заглушку на Staging и выкладывая на Production пофайлово чистый боевой вариант без заглушки и без `test/.htaccess`; если нужно проверить `/test/` в `/browser` на Staging, временно ослабьте `STAGE_DOCS/test/.htaccess` (`Require all denied`) и сразу верните его обратно после проверки;
+  - На Staging каталог `docs/test/` закрыт через `docs/test/.htaccess` (`Require all denied`), а прямые вызовы `mail()` в 6 файлах каталога `test/` (`calculator.html`, `test.php`, `test2.php`, `test3.php`, `test4.php`, `test5.php`) и в `custom/isbn-manager.php` заменены на безопасное логирование (в `test/` используется одноаргументный `error_log(...)`, в `custom/isbn-manager.php` — запись в `logs/staging-mail.log`). Поэтому статические JS/CSS-файлы (например, `custom/pricing.js`, `custom/calculator.css`) можно переносить пофайлово, но **никогда не копируйте `test/` или `custom/` целиком (и не применяйте к ним `rsync --delete`) со Staging на Production, а также не затирайте указанные 6 файлов на Staging прямым `rsync` из `./site/test/`** (иначе вернёте живой `mail()`):
+    - для правок `site/test/` берите боевой код из `./site/test/` (или напрямую с Production), сохраняя/повторно применяя заглушку `/* STAGING_BLOCKED */ error_log(...)` в перечисленных 6 файлах на Staging и выкладывая на Production пофайлово чистый боевой вариант без заглушки и без `test/.htaccess`; если нужно проверить `/test/` в `/browser` на Staging, временно ослабьте `STAGE_DOCS/test/.htaccess` — закомментируйте `# Require all denied` или замените на `Require valid-user` (**ни в коем случае не ставьте `Require all granted`**, так как в Apache 2.4 это отменит родительскую HTTP Basic Auth из `STAGE_DOCS/.htaccess` и откроет `/test/` без пароля) — и сразу верните `Require all denied` обратно после проверки;
     - для правок `custom/isbn-manager.php` берите файл **напрямую с Production непосредственно перед редактированием** (предварительно сохранив его резервную копию с меткой времени в `backup/$DATE/`, например `backup/$DATE/isbn-manager_${STAMP}.php`). **Запрещено использовать старый снапшот `backup/<FULL_DATE>/docs/custom/isbn-manager.php` как основу для правок**, так как он может устареть относительно боевого сервера (файл не отслеживается в Git, а перед обычными задачами снимается только дамп БД без `docs/`).
 
 #### 3.3.3. Выкладка проверенных изменений на Production (`Staging → Production` / точечно из Local)
@@ -247,7 +251,7 @@ rsync -rltz --delete maska-host:/home/h906171815/h906171815.nichost.ru/docs/wp-c
 > - дамп тестовой базы данных `h906171815_stage` (в ней тестовый домен, `blog_public = 0`, пользователь `stage_admin` и устаревшие относительно прода данные).
 
 - **Сценарий А — Изменения кода и файлов (шаблоны темы, CSS/JS, конкретный плагин, отдельные файлы `custom/` / `test/`, корневые файлы):**
-  Точечно перенесите только проверенную директорию темы/плагина (или конкретный файл) и сбросьте кэш `Autoptimize`. Для `custom/` и `test/` выкладка на Production выполняется **строго пофайлово** (без `rsync --delete` каталога целиком, чтобы не затереть боевой `custom/isbn-manager.php` и не удалить исторические `custom/db-backup-*.sql`). Корневые файлы, исключённые при синхронизации Staging (`.htaccess`, `robots.txt`), тестируются на Staging (правила `.htaccess` — ниже блока `# BEGIN Staging Protection ... # END Staging Protection`), а на Production выкладываются **пофайлово из чистого локального `./site/.htaccess` / `./site/robots.txt`** с `--chmod=D755,F644`, но ни в коем случае не со Staging.
+  Точечно перенесите только проверенную директорию темы/плагина (или конкретный файл) и сбросьте кэш `Autoptimize`. Для `custom/` и `test/` выкладка на Production выполняется **строго пофайлово** (без `rsync --delete` каталога целиком, чтобы не затереть боевой `custom/isbn-manager.php` и не удалить исторические `custom/db-backup-*.sql`). Корневые файлы, исключённые при синхронизации Staging (`.htaccess`, `robots.txt`), тестируются на Staging (правила `.htaccess` вносятся вручную ниже блока `# BEGIN Staging Protection ... # END Staging Protection` — **запрещено** перезаписывать `STAGE_DOCS/.htaccess` командой `rsync` из `./site/.htaccess`, чтобы не снести защиту стенда), а на Production выкладываются **пофайлово из чистого локального `./site/.htaccess` / `./site/robots.txt`** с `--chmod=D755,F644`, но ни в коем случае не со Staging.
   ```bash
   # Пример 1: выкладка проверенной темы poloray со Staging на Production (по серверу):
   ssh maska-host 'rsync -a --delete \
@@ -265,7 +269,12 @@ rsync -rltz --delete maska-host:/home/h906171815/h906171815.nichost.ru/docs/wp-c
   1. Отработайте и проверьте изменения на Staging, зафиксировав их в виде воспроизводимых команд `wp-cli` (`wp post update`, `wp option update`, `wp plugin update <slug> --version=<проверенная_версия>` и т.п.) либо точного пошагового чек-листа действий в `wp-admin`.
   2. Снимите свежий дамп боевой БД `backup/$DATE/h906171815_db_<ЧЧММСС>.sql.gz` (команда в разделе 1).
   3. Убедитесь, что боевой `wp-cli` смотрит в `h906171815_db` (`config get DB_NAME`), и точечно выполните те же команды на Production (с флагом `-d error_reporting='E_ALL & ~E_DEPRECATED'`, фиксируя `--version=...` для плагинов из каталога `wordpress.org`) либо повторите шаги в боевой `wp-admin` под отдельной учётной записью администратора (не изменяя `admin` и `aventon`). Для коммерческих/кастомных плагинов вне каталога `wordpress.org` (`advanced-custom-fields-pro`, `morf-recaptcha`) переносите на Production проверенную на Staging папку/архив плагина и затем выполните необходимые миграции БД в `wp-admin`. *(Обновлять активную тему `poloray` запрещено — см. [docs/wordpress.md](wordpress.md).)*
-  4. Очистите кэш `Autoptimize` (`wp --path=/home/h906171815/maska-print.ru/docs autoptimize clear` с флагом подавления `E_DEPRECATED` либо запасным вариантом через `rm`), а если менялись типы записей или структура ссылок — выполните `wp rewrite flush`.
+  4. Очистите кэш `Autoptimize`:
+     ```bash
+     ssh maska-host 'php -d error_reporting="E_ALL & ~E_DEPRECATED" /usr/bin/wp --path=/home/h906171815/maska-print.ru/docs autoptimize clear || { rm -rf /home/h906171815/maska-print.ru/docs/wp-content/cache/autoptimize/*; rm -f /home/h906171815/maska-print.ru/docs/wp-content/autoptimize_404_handler.php; }'
+     ```
+     Если менялись типы записей или структура ссылок — выполните `rewrite flush` (с тем же флагом `-d error_reporting='E_ALL & ~E_DEPRECATED'`).
+  5. Если на Production обновлялись/устанавливались плагины или менялись файлы, синхронизируйте `Production → ./site/` по команде из п. `3.3.4`, сделайте коммит и выполните `git push origin main`.
 - **Сценарий В — Добавление или замена медиафайлов (`wp-content/uploads/` и `audio/`):**
   - Папки `wp-content/uploads/` и `audio/` исключены из Git (`.gitignore`). В WordPress файлы в `wp-content/uploads/` привязаны к записям `attachment` в `wp_posts` и `wp_postmeta` (`ID` вложения, сгенерированные миниатюры, ссылки в полях `ACF PRO`).
   - **Не переносите новые файлы `wp-content/uploads/` простым копированием (`rsync`) со Staging на Production** — без записи в боевой БД файлы не появятся в Медиабиблиотеке, не создадутся миниатюры, а `attachment ID` со Staging не совпадут с боевой базой.
@@ -278,7 +287,7 @@ rsync -rltz --delete maska-host:/home/h906171815/h906171815.nichost.ru/docs/wp-c
   - **Статические файлы в `audio/`** (подключаемые по прямому URL вне Медиабиблиотеки WP): загружаются точечно по конкретному файлу в `/home/h906171815/maska-print.ru/docs/audio/` без `--delete` (с флагом `--chmod=D755,F644` при отправке с локального NTFS).
 
 #### 3.3.4. Синхронизация кода с боевого сервера в локальный Git (`Production → ./site/`)
-- **До начала новой задачи (сухая сверка):** запустите эту же команду с добавлением флагов `--dry-run --itemize-changes` (сразу после `-rltzO`), чтобы убедиться, что за время между сессиями владельцы сайта не обновили файлы/плагины напрямую на боевом сервере (флаг `-O` / `--omit-dir-times` отсекает ложные расхождения времени модификации каталогов, например `wp-content/`). Если сухая сверка выявила отличия на Production, сначала при необходимости снимите дамп боевой БД, выполните эту синхронизацию без `--dry-run`, сделайте коммит и `git push` в `origin/main` и освежите Staging (п. 3.3.1).
+- **До начала новой задачи (сухая сверка и подготовка Staging):** запустите эту же команду с добавлением флагов `--dry-run --itemize-changes` (сразу после `-rltzO`), чтобы убедиться, что за время между сессиями владельцы сайта не обновили файлы/плагины напрямую на боевом сервере (флаг `-O` / `--omit-dir-times` отсекает ложные расхождения времени модификации каталогов, например `wp-content/`). Если сухая сверка выявила отличия файлов на Production, сначала при необходимости снимите дамп боевой БД, выполните эту синхронизацию без `--dry-run`, сделайте коммит и `git push` в `origin/main`. **Независимо от наличия файловых отличий** (так как `rsync` не проверяет БД и исключает `uploads/`), перед началом новой задачи освежите Staging с Production (п. `3.3.1`), если с прошлого обновления могли меняться БД/`uploads/` через боевую `wp-admin` или на Staging остались следы прежних тестов (кроме случая продолжения уже начатой на Staging проверки).
 - **После любых успешных файловых изменений на Production** (выкладки кода или установки/обновления плагинов на проде): запустите без `--dry-run` перед коммитом и `git push origin main`, чтобы `./site/` 1-в-1 соответствовал Production.
 ```bash
 rsync -rltzO --delete \
@@ -338,9 +347,10 @@ rsync -rltzO --delete \
 2. **Откат файлов затронутой темы или плагина и сброс кэша `Autoptimize`:**
    - *Важно:* если перед выкладкой снимался только дамп БД (`backup/$DATE/h906171815_db_<ЧЧММСС>.sql.gz`) без полного файлового снапшота, папки `backup/$DATE/docs/` за эту дату **нет** — откатывать код следует из чистого эталона Production в Git (`HEAD` в `./site/`) либо из последнего полного файлового бэкапа `backup/<ДАТА_ПОЛНОГО_БЭКАПА>/docs/`.
    - **Вариант А (основной — откат из эталонного боевого кода в Git `./site/`):**
-     *(Если в `./site/` остались незакоммиченные локальные правки, предварительно сохраните их в `git stash` и сбросьте откатываемую директорию к `HEAD`, чтобы не отправить на прод незавершённый код.)*
+     *(Если в `./site/` остались незакоммиченные локальные правки или новые неотслеживаемые файлы, предварительно сохраните их через `git stash push -u`, либо после `git checkout HEAD` удалите новые untracked-файлы в откатываемом каталоге через `git clean -fd -- "<путь>"`, чтобы `rsync --delete` не отправил незавершённые файлы обратно на Production. Для отката **вновь установленного плагина**, которого нет в `HEAD`, удалите его каталог на Production (`rm -rf .../wp-content/plugins/<slug>`) или откатите целиком `wp-content/plugins/` (и при необходимости `wp-content/languages/`) из `HEAD`. Для отката **одиночных файлов** (`.htaccess`, `robots.txt`, конкретный файл в `custom/` или `test/`) используйте точечный `rsync` без `--delete`.)*
      ```bash
      git checkout HEAD -- "./site/wp-content/themes/poloray/"
+     git clean -fd -- "./site/wp-content/themes/poloray/"
      rsync -rltz --chmod=D755,F644 --delete "./site/wp-content/themes/poloray/" \
        maska-host:/home/h906171815/maska-print.ru/docs/wp-content/themes/poloray/
      ssh maska-host 'php -d error_reporting="E_ALL & ~E_DEPRECATED" /usr/bin/wp --path=/home/h906171815/maska-print.ru/docs autoptimize clear || { rm -rf /home/h906171815/maska-print.ru/docs/wp-content/cache/autoptimize/*; rm -f /home/h906171815/maska-print.ru/docs/wp-content/autoptimize_404_handler.php; }'
