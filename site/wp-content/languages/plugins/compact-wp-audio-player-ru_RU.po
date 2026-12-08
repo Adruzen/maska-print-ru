@@ -1,0 +1,45 @@
+# Translation of Plugins - Compact WP Audio Player - Stable (latest release) in Russian
+# This file is distributed under the same license as the Plugins - Compact WP Audio Player - Stable (latest release) package.
+msgid ""
+msgstr ""
+"PO-Revision-Date: 2026-08-17 06:38:13+0000\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n % 10 == 1 && n % 100 != 11) ? 0 : ((n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) ? 1 : 2);\n"
+"X-Generator: GlotPress/4.0.3\n"
+"Language: ru\n"
+"Project-Id-Version: Plugins - Compact WP Audio Player - Stable (latest release)\n"
+
+#. Plugin Name of the plugin
+#: sc_audio_player.php
+msgid "Compact Audio Player"
+msgstr "Compact Audio Player"
+
+#. Author URI of the plugin
+#: sc_audio_player.php
+msgid "https://www.tipsandtricks-hq.com/"
+msgstr "https://www.tipsandtricks-hq.com/"
+
+#. Plugin URI of the plugin
+#: sc_audio_player.php
+msgid "https://www.tipsandtricks-hq.com/wordpress-audio-music-player-plugin-4556"
+msgstr "https://www.tipsandtricks-hq.com/wordpress-audio-music-player-plugin-4556"
+
+#: sc_audio_player.php:37
+msgid "Settings"
+msgstr "Настройки"
+
+#. Author of the plugin
+#: sc_audio_player.php
+msgid "Tips and Tricks HQ"
+msgstr "Tips and Tricks HQ"
+
+#: sc_audio_player.php:194
+msgid "Update"
+msgstr "Обновление"
+
+#. Description of the plugin
+#: sc_audio_player.php
+msgid "Plays a specified audio file (.mp3 or .ogg) using a simple and compact audio player. The audio player is compatible with all major browsers and devices (Android, iPhone)."
+msgstr "Воспроизводит указанный аудиофайл (.mp3 или .ogg) с помощью простого и компактного аудиоплеера. Аудиоплеер совместим со всеми основными браузерами и устройствами (Android, iPhone)."

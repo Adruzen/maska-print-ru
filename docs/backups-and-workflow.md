@@ -38,41 +38,111 @@
 ## 2. Репозиторий Git (`Adruzen/maska-print-ru`)
 
 - **Remote `origin`:** `git@github.com:Adruzen/maska-print-ru.git` (ветка `main`).
-- **Что хранится в Git:** документация (`AGENTS.md`, `docs/`, `notes.md`), скрипты автоматизации/деплоя и при необходимости отслеживаемый исходный код кастомной темы/плагинов (например, `wp-content/themes/poloray`).
+- **Что хранится в Git:** документация (`AGENTS.md`, `docs/`, `notes.md`), скрипты и полный код WordPress-сайта в папке `site/` (ядро, плагины, темы, без секретов, медиафайлов, кэша и архивов — ~`242 МБ`).
 - **Что СТРОГО ЗАПРЕЩЕНО коммитить (`.gitignore`):**
   - `wp-config.php`, `.env*`, любые пароли, ключи и `.htpasswd`;
-  - дампы БД (`*.sql`, `*.sql.gz`), архивы (`*.zip`, `*.tar.gz`), папки `backup/` и `Archive/`;
+  - дампы БД (`*.sql`, `*.sql.gz`), архивы (`*.zip`, `*.tar.gz`), папки `backup/`, `Archive/`, `site/custom/`, `site/test/`, `site/audio/`;
   - медиафайлы `wp-content/uploads/` и кэш `wp-content/cache/`.
 
 ---
 
 ## 3. Тестовый стенд (Staging) на хостинге RU-CENTER
 
-Все изменения кода, структуры, плагинов и версий проверяются **сначала на тестовом стенде** на том же хостинге `h906171815` (100% совпадение версий PHP 8.2, `openresty`, MySQL 5.6 и лимитов памяти).
+Тестовый стенд развёрнут на том же хостинге `h906171815` (100% совпадение версий PHP 8.2, `openresty`, MySQL 5.6 и лимитов памяти) для безопасной проверки изменений кода, темы, плагинов и обновлений.
 
-### Технические правила организации Staging
+### Параметры развёрнутого Staging-стенда
 
-1. **Домен и директория:**
-   - Рекомендуемая площадка — уже существующий технический домен **`http://h906171815.nichost.ru`** (`/home/h906171815/h906171815.nichost.ru/docs`), либо отдельный поддомен (на тарифе свободен 5-й слот сайта). Предварительно сохранить находящуюся там заглушку `index.html`.
-2. **Полная изоляция базы данных:**
-   - Тестовый сайт **ни при каких обстоятельствах не должен использовать боевые таблицы `wp_*` в `h906171815_db`**.
-   - **Основной вариант:** создать в панели управления хостингом (`nic.ru/hcp2/?account=h906171815` → **Базы данных**) отдельную БД (например, `h906171815_stage`) и отдельного пользователя MySQL, импортировать туда дамп `h906171815_db` и прописать эти новые реквизиты в `wp-config.php` тестового сайта.
-   - *(Резервный вариант, только если тариф «Хостинг Базовый» ограничивает число баз до 4, так как сейчас на аккаунте уже создано 4 БД — проверить в панели через браузерного агента `/browser` или попросить пользователя создать БД):* если 5-я база недоступна по тарифу, посмотреть, нет ли среди оставшихся 3 баз пустой неиспользуемой базы; никогда не модифицировать боевые таблицы `h906171815_db`.
-3. **Замена домена в БД с сохранением PHP-сериализации:**
-   - В WordPress (особенно в теме `poloray`, виджетах и полях `ACF PRO`) URL сайта хранится внутри сериализованных PHP-строк вида `s:21:"http://maska-print.ru";`.
-   - **ЗАПРЕЩЕНО менять домен в `.sql` простым `sed` или SQL `REPLACE()`** — разная длина строк (`maska-print.ru` vs `h906171815.nichost.ru`) сломает PHP-сериализацию и сбросит настройки темы/виджетов!
-   - Использовать **только WP-CLI `search-replace`** по папке тестового сайта (он корректно пересчитывает длины `s:N:...`):
+> [!IMPORTANT]
+> Все пароли (HTTP Basic Auth, MySQL `h906171815_stage`, WordPress `stage_admin`) переданы пользователю и **не хранятся в Git-репозитории**.
+
+- **URL сайта и админки:** `http://h906171815.nichost.ru/` (`wp-admin`: `http://h906171815.nichost.ru/wp-admin/`)
+- **Корневая директория (Document Root):** `/home/h906171815/h906171815.nichost.ru/docs`
+  *(Исходные статические заглушки хостинга `index.html` и `index.html.bak` сохранены в `/home/h906171815/h906171815.nichost.ru/placeholder_backup/`.)*
+- **Изолированная база данных:**
+  - Сервер: `h906171815.mysql`
+  - Имя БД: `h906171815_stage`
+  - Пользователь БД: `h906171815_stage` (права выданы строго на `h906171815_stage`, без доступа к `h906171815_db`)
+  - Конфигурация подключения: `/home/h906171815/h906171815.nichost.ru/docs/wp-config.php` (`chmod 640`)
+- **Защита доступа и блокировка индексации:**
+  - **HTTP Basic Auth:** логин `staging`, файл паролей вынесен за пределы веб-корня (`/home/h906171815/h906171815.nichost.ru/.htpasswd`, `chmod 640`), правила размещены вверху `/home/h906171815/h906171815.nichost.ru/docs/.htaccess` в блоке `# BEGIN Staging Protection ... # END Staging Protection`, добавляющем также заголовок `X-Robots-Tag: noindex, nofollow, noarchive`.
+  - **Запрет индексации:** в БД выставлено `blog_public = 0`, физический `/home/h906171815/h906171815.nichost.ru/docs/robots.txt` перезаписан на `User-agent: *` / `Disallow: /`, а файлы верификации поисковиков (`google*.html`, `yandex_*.html`, `ktoprodvinul_*.txt`), `sitemap.xml` и старые корневые архивы (`*.zip`) исключены при копировании.
+- **Изоляция исходящей почты:**
+  - Создан mu-плагин `/home/h906171815/h906171815.nichost.ru/docs/wp-content/mu-plugins/staging-isolation.php`, который:
+    - перехватывает все вызовы `wp_mail()` через фильтр `pre_wp_mail` (с резервной очисткой получателей в `phpmailer_init`), записывает письма в `/home/h906171815/h906171815.nichost.ru/logs/staging-mail.log` и возвращает `true` без реальной отправки менеджерам;
+    - отключает WP Application Passwords (`wp_is_application_passwords_available`), чтобы заголовок HTTP Basic Auth не конфликтовал с REST API и формами `Contact Form 7`;
+    - добавляет красный индикатор `[STAGING — ТЕСТОВЫЙ СТЕНД (почта заглушена)]` в верхний админ-бар WordPress.
+  - В унаследованных автономных скриптах вне WP (`custom/isbn-manager.php` и `test/*.php`, `test/calculator.html`) на Staging прямые вызовы `mail()` отключены (логируются без отправки), а каталог `docs/test/` дополнительно закрыт через `docs/test/.htaccess` (`Require all denied`).
+- **Администратор WordPress на Staging:** отдельный пользователь `stage_admin` (роль `administrator`; существующие пользователи `admin` и `aventon` не изменялись).
+- **Известные особенности на Staging:**
+  - Плагин `morf-recaptcha` использует ключи reCAPTCHA, привязанные к домену `maska-print.ru` (на домене `h906171815.nichost.ru` виджет капчи может сообщать об ошибке домена при проверке форм).
+  - В шаблоне `wp-content/themes/poloray/footer.php` (строка 35) ссылка «Карта сайта» жёстко зашита на `http://maska-print.ru/karta-sajta/`.
+
+### Технические правила работы со Staging
+
+1. **Никогда не подключаться к боевой БД:** перед любыми операциями WP-CLI на Staging проверять `config get DB_NAME` (должно возвращать `h906171815_stage`).
+2. **Замена домена в БД только с сохранением PHP-сериализации:**
+   - В WordPress (тема `poloray`, виджеты, поля `ACF PRO`) URL хранятся в сериализованных строках `s:N:"..."`. **ЗАПРЕЩЕНО менять домен в `.sql` через `sed` или SQL `REPLACE()`** — используйте только WP-CLI `search-replace` (всегда с подавлением `E_DEPRECATED` в PHP 8.2):
      ```bash
-     php -d error_reporting='E_ALL & ~E_DEPRECATED' /usr/bin/wp \
-       --path=/home/h906171815/h906171815.nichost.ru/docs \
-       search-replace 'http://maska-print.ru' 'http://h906171815.nichost.ru' --all-tables
+     WP_STAGE="php -d error_reporting='E_ALL & ~E_DEPRECATED' /usr/bin/wp --path=/home/h906171815/h906171815.nichost.ru/docs"
+     $WP_STAGE search-replace 'http://www.maska-print.ru' 'http://h906171815.nichost.ru' --all-tables
+     $WP_STAGE search-replace 'https://www.maska-print.ru' 'http://h906171815.nichost.ru' --all-tables
+     $WP_STAGE search-replace 'https://maska-print.ru' 'http://h906171815.nichost.ru' --all-tables
+     $WP_STAGE search-replace 'http://maska-print.ru' 'http://h906171815.nichost.ru' --all-tables
      ```
-4. **Очистка кэша и постоянных ссылок на Staging:**
-   - Очистить кэш `Autoptimize` на тестовом сайте (`wp-content/cache/autoptimize/*`), чтобы стили и скрипты не тянулись со старого боевого URL.
-   - Проверить наличие `.htaccess` для ЧПУ (`/%category%/%postname%/`) и при необходимости выполнить `wp rewrite flush --hard` на тестовом сайте.
-5. **Защита от индексации, посторонних и случайных писем клиентам:**
-   - **Закрыть вход паролем (HTTP Basic Auth)** через `.htaccess` + `.htpasswd` (файл `.htpasswd` размещать **выше** веб-корня `docs/`, например `/home/h906171815/h906171815.nichost.ru/.htpasswd`), чтобы поисковики и посторонние вообще не видели копию сайта и она не стала дублем в Яндексе/Google.
-   - Включить в настройках тестового WordPress опцию `blog_public = 0` («Попросить поисковые системы не индексировать сайт») и добавить запрещающий `robots.txt`.
-   - Проверить/обезопасить отправку писем на тестовом сайте (чтобы тестовые отправки `Contact Form 7` / `callback-request-form` случайно не уходили менеджерам типографии на `hypermaska@yandex.ru` как реальные заказы — например, перенаправить/заглушить `wp_mail` через mu-plugin на staging).
-6. **Экономия места при необходимости (медиафайлы `uploads/`):**
-   - На хостинге свободно ~`6.6 ГБ` из `8 ГБ` квоты под сайты и БД, поэтому полная копия `docs` (`772 МБ`) легко помещается целиком (`cp -a` на самом сервере выполнится за несколько секунд без перекачки по сети!).
+
+### Команды синхронизации (Production ↔ Staging ↔ локальная папка)
+
+1. **Обновить Staging свежей копией с Production (Production → Staging по SSH):**
+   *(Перед запуском убедитесь, что `wp-config.php`, `.htaccess` с Basic Auth, `robots.txt`, `test/` и `mu-plugins/staging-isolation.php` исключены из перезаписи `rsync`, а затем заново перелейте и обновите БД через `search-replace`.)*
+   ```bash
+   ssh maska-host 'bash -se' << 'EOF'
+   set -euo pipefail
+   PROD_DOCS="/home/h906171815/maska-print.ru/docs"
+   STAGE_DOCS="/home/h906171815/h906171815.nichost.ru/docs"
+   WP_STAGE="php -d error_reporting='E_ALL & ~E_DEPRECATED' /usr/bin/wp --path=$STAGE_DOCS"
+
+   # 1. Проверка, что Staging привязан строго к h906171815_stage
+   [ "$($WP_STAGE config get DB_NAME)" = "h906171815_stage" ]
+
+   # 2. Файлы (сохраняем конфиг, защиту и изоляцию Staging)
+   rsync -a --delete \
+     --exclude='/wp-config.php' \
+     --exclude='/.htaccess' \
+     --exclude='/robots.txt' \
+     --exclude='/test/' \
+     --exclude='/custom/isbn-manager.php' \
+     --exclude='/wp-content/mu-plugins/staging-isolation.php' \
+     --exclude='/*.zip' \
+     --exclude='/index.html*' \
+     --exclude='/google*.html' \
+     --exclude='/yandex_*.html' \
+     --exclude='/ktoprodvinul_*.txt' \
+     --exclude='/sitemap.xml' \
+     --exclude='/wp-content/cache/autoptimize/*' \
+     "$PROD_DOCS/" "$STAGE_DOCS/"
+
+   # 3. Дамп боевой БД -> БД Staging (прочитав реквизиты обоих wp-config.php в память)
+   # ...далее выполнить search-replace, option update blog_public 0, очистку кэша Autoptimize и wp rewrite flush --hard
+   EOF
+   ```
+
+2. **Синхронизировать код темы между локальной рабочей папкой и Staging (Local ↔ Staging):**
+   *(На локальной NTFS-ФС всегда используйте `-rltz` без `-a`.)*
+   ```bash
+   # Скачать изменения темы со Staging в локальный репозиторий (например, в worktree/папку разработки):
+   rsync -rltz --delete maska-host:/home/h906171815/h906171815.nichost.ru/docs/wp-content/themes/poloray/ "./src/themes/poloray/"
+
+   # Загрузить локальные правки темы на Staging для проверки (затем очистить кэш Autoptimize):
+   rsync -rltz --delete "./src/themes/poloray/" maska-host:/home/h906171815/h906171815.nichost.ru/docs/wp-content/themes/poloray/
+   ssh maska-host 'rm -rf /home/h906171815/h906171815.nichost.ru/docs/wp-content/cache/autoptimize/*'
+   ```
+
+3. **Выложить проверенные изменения со Staging на Production (Staging → Production):**
+   *(Выполнять **только после снятия свежего бэкапа Production** из раздела 1 и проверки изменений на Staging!)*
+   ```bash
+   # Пример переноса проверенной темы poloray на боевой сайт и сброса кэша Autoptimize:
+   ssh maska-host 'rsync -a --delete \
+     /home/h906171815/h906171815.nichost.ru/docs/wp-content/themes/poloray/ \
+     /home/h906171815/maska-print.ru/docs/wp-content/themes/poloray/ && \
+     rm -rf /home/h906171815/maska-print.ru/docs/wp-content/cache/autoptimize/*'
+   ```

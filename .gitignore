@@ -18,9 +18,20 @@ wp-config-local.php
 wp-content/uploads/
 wp-content/cache/
 wp-content/upgrade/
+wp-content/upgrade-temp-backup/
 wp-content/backup*/
 wp-content/wflogs/
 wp-content/debug.log
+site/wp-content/uploads/
+site/wp-content/cache/
+site/wp-content/upgrade/
+site/wp-content/upgrade-temp-backup/
+site/wp-content/backup*/
+site/wp-content/wflogs/
+site/wp-content/debug.log
+site/audio/
+site/custom/
+site/test/
 
 # Logs & temporary files
 *.log
