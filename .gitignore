@@ -1,0 +1,32 @@
+# Backups, database dumps & archives
+backup/
+Archive/
+*.sql
+*.sql.gz
+*.zip
+*.tar.gz
+
+# Secrets & environment
+.env
+.env.*
+wp-config.php
+wp-config-local.php
+
+# WordPress generated / heavy content
+wp-content/uploads/
+wp-content/cache/
+wp-content/upgrade/
+wp-content/backup*/
+wp-content/wflogs/
+wp-content/debug.log
+
+# Logs & temporary files
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+
+# IDE / editors
+.vscode/
+.idea/
+*.swp
