@@ -17,6 +17,7 @@ wp-config-local.php
 # WordPress generated / heavy content
 wp-content/uploads/
 wp-content/cache/
+wp-content/autoptimize_404_handler.php
 wp-content/upgrade/
 wp-content/upgrade-temp-backup/
 wp-content/backup*/
@@ -24,6 +25,7 @@ wp-content/wflogs/
 wp-content/debug.log
 site/wp-content/uploads/
 site/wp-content/cache/
+site/wp-content/autoptimize_404_handler.php
 site/wp-content/upgrade/
 site/wp-content/upgrade-temp-backup/
 site/wp-content/backup*/
