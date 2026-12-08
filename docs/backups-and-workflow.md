@@ -38,11 +38,8 @@
 ## 2. Репозиторий Git (`Adruzen/maska-print-ru`)
 
 - **Remote `origin`:** `git@github.com:Adruzen/maska-print-ru.git` (ветка `main`).
-- **Что хранится в Git:** документация (`AGENTS.md`, `docs/`, `notes.md`), скрипты и полный код WordPress-сайта в папке `site/` (ядро, плагины, темы, без секретов, медиафайлов, кэша и архивов — ~`242 МБ`).
-- **Что СТРОГО ЗАПРЕЩЕНО коммитить (`.gitignore`):**
-  - `wp-config.php`, `.env*`, любые пароли, ключи и `.htpasswd`;
-  - дампы БД (`*.sql`, `*.sql.gz`), архивы (`*.zip`, `*.tar.gz`), папки `backup/`, `Archive/`, `site/custom/`, `site/test/`, `site/audio/`;
-  - медиафайлы `wp-content/uploads/` и кэш `wp-content/cache/`.
+- **Что хранится в Git:** документация (`AGENTS.md`, `docs/`, `notes.md`), скрипты и полный код WordPress-сайта в папке `site/` (ядро, плагины, темы — ~`242 МБ`).
+- **Исключения и регламент коммитов:** перечень запрещённых к коммиту файлов задан в `.gitignore`, а обязательный порядок действий до/после изменений (Git + дамп БД + синхронизация `site/`) закреплён в [AGENTS.md](../AGENTS.md).
 
 ---
 
