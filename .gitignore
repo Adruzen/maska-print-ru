@@ -11,6 +11,8 @@ Archive/
 .env.*
 wp-config.php
 wp-config-local.php
+.htpasswd
+*.htpasswd
 
 # WordPress generated / heavy content
 wp-content/uploads/
