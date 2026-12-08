@@ -1,0 +1,133 @@
+/*Объявление цветов*/
+	:root {
+	  --maska-red-color: #891d23;
+	  --text-color-dark: #394753;
+	  --calc-backgroung-color: #fff;
+	  --calc-borders-color: #bbb;
+	}
+
+/*Костыли-костылёчки*/
+
+.isbn_muleta_float_left {
+	display: inline-block;
+    margin-right: 30px;
+    margin-left: 0px;
+}
+
+.isbn_form_text_center {
+	text-align: left;
+	margin-bottom: 50px;
+}
+
+.container {
+	max-width: 1000px;
+	width: 100%;
+	background-color: var(--calc-backgroung-color);
+	min-height: 100px;
+	margin: 40px auto 0 auto;
+	text-align: center;
+	color: var(--text-color-dark);
+}
+
+form {
+	max-width: 400px;
+	text-align: left;
+	margin: 0 auto;
+}
+
+
+
+/*Шрифты*/
+
+	.calc_form p, select, input, label, button {
+		/*font-family: "Roboto Slab", sans-serif;*/
+		font-size: 1rem;
+	}
+
+	.calc_form .calc_help {
+		font-family: "Roboto", sans-serif;
+		font-size: 1em !important;
+	}
+
+
+/*Цвета, размеры и отступы*/
+
+	select{
+		padding: 5px;
+		border: 1px solid var(--calc-borders-color);
+		border-radius: 5px;
+		margin: 20px 0;
+	}
+
+	input[type=number]{
+		padding: 5px;
+		border-radius: 5px;
+		border: 1px solid var(--calc-borders-color);
+		width: 100px;
+	}
+
+	input[type=text]{
+		padding: 5px;
+		border-radius: 5px;
+		border: 1px solid var(--calc-borders-color);
+	}
+
+	input[type=text]:focus {
+		background-color: white;
+	}
+
+	input[type=submit] {
+		margin-top: 10px;
+		width: 100%;
+	}
+
+	input[type=checkbox]{
+		margin-left: 5px;
+	}
+
+
+	input[type=checkbox] ~ label {
+	  	margin: 0px 0 0 20px;
+	 	baseline-shift: 2px;
+	}
+
+	.hidden {
+		display: none;
+	}
+
+	.submit-center {
+		text-align: center !important;
+    	margin-top: 20px;
+	}
+
+
+	#isbn_take_isbn_submit_btn {
+		margin-bottom: 30px;
+	}
+
+/*Кастомные радиокнопки*/
+
+	input[type=radio] {
+	  position: absolute;
+	  visibility: hidden;
+	  display: none;
+	  margin: 0;
+	  padding: 0;
+	}
+
+	input[type=radio] + label {
+	  display: inline-block;
+	  background: var(--calc-background-color);
+	  cursor: pointer;
+	  padding: 3px 20px 5px 20px;
+	  margin: 10px 0px;
+	}
+
+	input[type=radio]:checked + label{
+	  color: white;
+	  background: var(--text-color-dark);
+	}
+
+	label + input[type=radio] + label {
+	  border-left: solid 1px var(--text-color-dark);
+	}

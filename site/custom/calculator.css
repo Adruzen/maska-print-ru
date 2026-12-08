@@ -1,0 +1,275 @@
+/*Объявление цветов*/
+	:root {
+	  --maska-red-color: #891d23;
+	  --text-color-dark: #394753;
+	  --calc-backgroung-color: #fff;
+	  --calc-borders-color: #bbb;
+	}
+
+/*Правка элементов шаблона*/
+
+	#subheader {
+		background-image: url(http://maska-print.ru/custom/banner-back.jpg) !important;
+		background-size: auto 100%;
+		background-repeat: repeat-x;
+	}
+
+	#subheader .subheader-color {
+		background:none;
+	}
+
+	.wide-nav, #footer {
+		background-color: var(--maska-red-color); !IMPORTANT;
+	}
+
+	.full-header-content p {
+		color: #eee !important;
+	}
+
+/*Шрифты в калькуляторе*/
+
+	.calc_form p, select, input, label, button {
+		font-family: "Roboto Slab", sans-serif;
+		font-size: 1.8rem;
+	}
+
+	.calc_form .calc_help {
+		font-family: "Roboto", sans-serif;
+		font-size: 1em !important;
+	}
+
+
+/*Таблички с результатами и предупреждениями*/
+	#calculation_warning, #calculation_result {
+		padding: 20px;
+		margin-bottom: 30px;
+		text-align: center;
+		border-radius: 5px;
+	}
+	#calculation_warning {
+		background-color: #ff4a4a;
+		color: white;
+	}
+	.hidden {
+		display: none;
+	}
+
+/*Цвета, размеры и отступы*/
+
+	.calc_form fieldset {
+		margin: 0px 0px 0px 0px;
+		padding: 20px 40px;
+		text-align: center;
+	}
+
+	.calc_form h2 {
+		text-align: center;
+		color: var(--calc-backgroung-color);
+		background-color: var(--maska-red-color);
+		padding: 15px 0;
+		font-weight: lighter;
+		border-radius: 10px 10px 0 0;
+	}
+
+	.calc_form h3 {
+		text-align: center;
+		color: var(--text-color-dark);
+		padding: 20px 0 10px 0;
+		margin: 0 !important; 
+		font-weight: bold;
+	}
+
+	.calc_form h4 {
+		text-align: center;
+		color: var(--text-color-dark);
+		font-weight: bold;
+	}
+
+	.calc_form .calc_two_inputs_left, .calc_two_inputs_right {
+		float: left;
+		margin: 0 10px 0 10px;
+	}
+
+	.calc_container {
+	    display: flex;
+	    justify-content: center;
+	}
+
+	#content{
+		background-color: #f3f3f3 !important;
+	}
+
+	.calc_form {
+		color: var(--text-color-dark);
+		background-color: var(--calc-backgroung-color);
+		text-align: center;
+		padding: 0;
+		border-radius: 10px;
+		box-shadow: 1px 1px 6px #999;
+	}
+
+	.calc_form p {
+		text-align: center;
+		margin: 0px 0px 10px 0px !important;
+	}
+
+	.calc_form .calc_help {
+		font-style: normal;
+		font-weight: normal;
+		color: var(--maska-red-color);
+		margin: 0px 0px 10px 0px !important;
+	}
+
+	.calc_form .calc_help a {
+		font-style: normal;
+		font-weight: normal;
+		color: var(--maska-red-color);
+		margin: 0px 0px 10px 0px !important;
+		text-decoration: none;
+	}
+	.calc_form .calc_help a:hover {
+		text-decoration: underline;
+	}
+
+	.calc_form hr {
+		border: none;
+		border-bottom: 1px solid var(--calc-borders-color);
+		margin: 0 70px;
+	}
+
+	.calc_form select{
+		padding: 5px;
+		border: 1px solid var(--calc-borders-color);
+		border-radius: 5px;
+		margin: 20px 0;
+	}
+
+	.calc_form input[type=number]{
+		padding: 5px;
+		border-radius: 5px;
+		border: 1px solid var(--calc-borders-color);
+		width: 70px;
+	    margin-left: 8px;
+	}
+
+	.calc_form input[type=text]{
+		padding: 5px;
+		border-radius: 5px;
+		border: 1px solid var(--calc-borders-color);
+		width: 40%;
+	    margin-left: 8px;
+	}
+
+	.calc_form input[type=text]:focus {
+		background-color: white;
+	}
+
+	.calc_form input[type=checkbox]{
+		margin-left: 5px;
+	}
+
+	.calc_form .calc_input_long{
+		width: 170px !important;
+	}
+
+	.calc_form input {
+		margin: 20px 0;
+	}
+
+	.calc_no_border {
+		border-bottom: none !important;
+	}
+
+	.calc_form .calc_wall_of_text {
+		text-align: left;
+		padding: 0 0 0 0;
+	}
+
+	.calc_form .space_before_30px{
+		margin-top: 30px !important;
+	}
+
+	input[type=checkbox] ~ label {
+	  	margin: 0px 0 0 20px;
+	 	baseline-shift: 2px;
+	}
+
+	#bookCalculation {
+		display: -moz-inline-stack; /* ← Firefox 2 backwards compatibility */
+	   	display: inline-block;
+	   	vertical-align: top;
+	 
+	   	/* ↓ IE6 & IE7 «hasLayout» voodoo */
+	   	zoom: 1;
+	   	*display: inline;
+	   	/* ↑ IE6 & IE7 starhack ← http://www.ejeliot.com/blog/63 */
+	   	margin-bottom: 20px;
+	}
+
+	#bookCalculation p {
+	    text-align: left;
+	}
+
+	.calc_book_print_cost {
+	    padding: 5px 0 30px 0 !important;
+	    font-size: 32px !important;
+	    color: var(--maska-red-color) !important;
+	}
+
+	#book_calculation_hr {
+	    margin-bottom: 14px;
+	}
+
+/*Кастомные радиокнопки*/
+
+	input[type=radio] {
+	  position: absolute;
+	  visibility: hidden;
+	  display: none;
+	  margin: 0;
+	  padding: 0;
+	}
+
+	input[type=radio] + label {
+	  display: inline-block;
+	  background: var(--calc-background-color);
+	  cursor: pointer;
+	  padding: 3px 20px 5px 20px;
+	  margin: 10px 0px;
+	}
+
+	input[type=radio]:checked + label{
+	  color: white;
+	  background: var(--maska-red-color);
+	  /*border: solid 3px var(--maska-red-color);*/
+	}
+
+	label + input[type=radio] + label {
+	  border-left: solid 1px var(--maska-red-color);
+	}
+
+/*Кнопка сабмит*/
+.calc_form input[type=submit], button {
+	background-color: var(--maska-red-color);
+	color: var(--calc-backgroung-color);
+	border: 3px solid var(--calc-backgroung-color);
+	padding: 20px;
+	border-radius: 10px;
+	margin: 30px auto 30px auto;
+	text-align: center;
+	width: 50%;
+	min-width: 250px;
+}
+
+.calc_form input[type=submit]:hover, button:hover {
+	cursor: pointer;
+	background-color: var(--calc-backgroung-color);
+	color: var(--maska-red-color);
+	padding: 20px;
+	border: 3px solid var(--maska-red-color);
+	border-radius: 10px;
+	margin: 30px auto 30px auto;
+	text-align: center;
+	width: 50%;
+	min-width: 250px;
+}

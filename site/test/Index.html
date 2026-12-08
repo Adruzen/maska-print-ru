@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- The above 3 meta tags *must* come first in the head; any other head content must come *after* these tags -->
+    <title>Bootstrap 101 Template</title>
+
+	<!-- JQuiery CDN -->
+	 <script src="https://ajax.googleapis.com/ajax/libs/jquery/1.11.3/jquery.min.js"></script>
+	 
+    <!-- Bootstrap -->
+    <!-- Latest compiled and minified CSS -->
+	<link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.6/css/bootstrap.min.css" integrity="sha384-1q8mTJOASx8j1Au+a5WDVnPi2lkFfwwEAa8hDDdjZlpLegxhjVME1fgjWPGmkzs7" crossorigin="anonymous">
+
+	<!-- Optional theme -->
+	<link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.6/css/bootstrap-theme.min.css" integrity="sha384-fLW2N01lMqjakBkx3l/M9EahuwpSfeNvV63J5ezn3uZzapT0u7EYsXMjQV+0En5r" crossorigin="anonymous">
+
+	<!-- Latest compiled and minified JavaScript -->
+	<script src="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.6/js/bootstrap.min.js" integrity="sha384-0mSbJDEHialfmuBBQP6A4Qrprq5OVfW37PRR3j5ELqxss1yVqOtnepnHVP9aJ7xS" crossorigin="anonymous"></script>
+
+    <!-- HTML5 shim and Respond.js for IE8 support of HTML5 elements and media queries -->
+    <!-- WARNING: Respond.js doesn't work if you view the page via file:// -->
+    <!--[if lt IE 9]>
+      <script src="https://oss.maxcdn.com/html5shiv/3.7.2/html5shiv.min.js"></script>
+      <script src="https://oss.maxcdn.com/respond/1.4.2/respond.min.js"></script>
+    <![endif]-->
+	
+	<!-- Мои CSS стили -->
+	<link rel="stylesheet" type="text/css" href="styles.css">
+	
+	
+  </head>
+  <body>
+		<!-- Я подумал и решил, что навигация нафиг не нужна, но пусть пока висит в комментариях
+      <nav class="navbar navbar-default navbar-fixed-top">
+			<div class="container">
+			
+				<div class="navbar-header">
+					<
+					<button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-target="#navbar" aria-expanded="false" aria-controls="navbar">
+						<span class="sr-only">Toggle navigation</span>
+						<span class="icon-bar"></span>
+						<span class="icon-bar"></span>
+						<span class="icon-bar"></span>
+					</button>
+					
+					<a class="navbar-brand" href="#">Прайс-лист</a>
+				</div>
+			
+				<div id="navbar" class="navbar-collapse collapse">
+					<ul class="nav navbar-nav"> 
+			
+						<li class="headerItem" id="header_listov" class="active"><a href="#home">Листовая продукция</a></li>
+						<li class="headerItem" id="header_KBS"><a href="#KBS">КБС</a></li>
+						<li class="headerItem" id="header_7BC"><a href="#price">7БЦ</a></li>
+				
+					</ul>
+
+					<form class="navbar-form navbar-right">
+						<div class="form-group">
+							<input type="text" placeholder="Email" class="form-control">
+						</div>
+						<div class="form-group">
+							<input type="password" placeholder="Password" class="form-control">
+						</div>
+						<button type="submit" class="btn btn-success">Sign in</button>
+					</form>
+				</div>
+			</div>
+		</nav>-->
+  
+  
+  <div class = "container mrg-top-50">
+	
+	<div class="row">	
+		<div class="col-md-6 col-md-push-3">
+			<div id = "errors" class="alert alert-danger">
+			</div>
+			
+			<div id = "bookCalculation" class="alert alert-success">
+			</div>
+			
+			<div id="Books">			
+				<!-- Форма для расчета книг -->
+				<form>
+					<div class="form-group ">
+						<h3>Тип переплета</h3>
+						<div class="container nopaddingLeft">
+							<div class="row  nomargin nopadding">							
+								<div class="form-group col-md-3 nomargin nopaddingLeft" >
+									<div class="radio">
+										<label>
+											<input type="radio" name="coverType" id="coverType7BC" value="option1" checked>
+											Твердый переплет (7БЦ)
+										</label>
+									</div>
+								</div>
+								
+								<div class="form-group col-md-3 nomargin nopaddingLeft">
+									<div class="radio">
+										<label>
+											<input type="radio" name="coverType" id="coverTypeKBS" value="option1">
+											Мягкая обложка (КБС)
+										</label>
+									</div>
+								</div>
+							</div>
+						</div>
+					</div>
+					<hr />
+					<div class="form-group">
+						<h3>Формат книги</h3>					
+						<div class="radio">
+							<label>
+								<input type="radio" name="formatRadios" id="radioFormatStandart" value="option1" checked>
+								Выбрать из стандартных книжных форматов:
+							</label>
+						</div>
+						<select class="form-control" id="selectFormatStandart">
+							<option value="A6">100 х 140 мм. (А6)</option>
+							<option value="A5">120 х 165 мм. (А5)</option>
+							<option value="A5">130 х 165 мм. (А5)</option>
+							<option value="A5">130 х 200 мм. (А5)</option>
+							<option selected value="A5">140 х 200 мм. (А5)</option>
+							<option value="A5">145 х 200 мм. (А5)</option>
+							<option value="A5">145 х 215 мм. (А5)</option>
+							<option value="A4">170 х 240 мм. (А4)</option>
+							<option value="A4">170 х 260 мм. (А4)</option>
+							<option value="A4">205 х 260 мм. (А4)</option>
+							<option value="A4">205 х 290 мм. (А4)</option>
+							<option value="A4">220 х 290 мм. (А4)</option>												
+						</select>
+						<div class="radio">
+							<label>
+								<input type="radio" name="formatRadios" id="radioFormatAny" value="option1" >
+								Или ввести свой формат:
+							</label>
+						</div>
+						
+						<div class="container">
+							<div class="row">							
+								<div class="form-group col-md-2 col-md-push-1">
+									<label for="book_page_width">Ширина листа</label>
+									<input class="form-control" id="inputBookPageWidth" type="text" placeholder="Ширина листа в мм" disabled>
+								</div>
+								<div class="form-group col-md-2 col-md-push-1">
+									<label for="book_page_heigth">Высота листа</label>
+									<input class="form-control" id="inputBookPageHeigth" type="text" placeholder="Высота листа в мм" disabled>
+								</div>
+							</div>
+						</div>
+					</div>
+					
+					<hr />
+
+					<div class="form-group">
+					<h3>Цветность книги</h3>
+						<div class="container">
+							<div class="row">
+								<div class="form-group col-md-2 nopaddingLeft">
+									<div class="radio">
+										<label>
+											<input type="radio" name="blockColor" id="blockColorBW" value="option1" checked>
+											Черно-белая книга
+										</label>
+									</div>
+								</div>
+
+
+								<div class="form-group col-md-6 nopaddingLeft">
+									<div class="radio">
+										<label>
+											<input type="radio" name="blockColor" id="blockColorCMYK" value="option1">
+											Цветная книга
+										</label>
+									</div>
+								</div>
+							</div>
+						</div>
+					</div>
+					
+					<hr />
+				
+					<div class="form-group">
+						<label for="bookPageCount">Количество страниц</label>
+						<input class="form-control" id="bookPageCount" type="text" placeholder="Количество страниц">
+					</div>
+			  
+					<div class="form-group">
+						<label for="bookCopiesNumber">Тираж</label>
+						<input class="form-control" id="bookCopiesNumber" type="text" placeholder="Тираж">
+					</div>
+
+
+					<hr />
+				  
+					<h3>Бумага для внутреннего блока</h3>
+					<div class="radio">
+						<label>
+							<input type="radio" name="blockPaperRadios" id="radioPaperBlockOffset" value="option1" checked>
+							Офсетная (обычная)
+						</label>
+					</div>
+					<div class="radio">
+						<label>
+							<input type="radio" name="blockPaperRadios" id="radioPaperBlockMel" value="option1" >
+							Мелованная
+						</label>
+					</div>
+					
+					<select class="form-control" id="selectBlockOffsetPaper">
+						<option value=0.85>Офсетная бумага 65 г/м</option>
+						<option selected value=1>Офсетная бумага 80 г/м</option>
+						<option value=1.3>Офсетная бумага 100 г/м</option>
+					</select>
+					
+					<select class="form-control" id="selectBlockMelPaper">
+						<option value=1.3>Мелованная бумага 90 г/м</option>
+						<option value=1.5>Мелованная бумага 115 г/м</option>
+						<option value=2>Мелованная бумага 135 г/м</option>
+						<option value=2.4>Мелованная бумага 150 г/м</option>
+						<option value=3>Мелованная бумага 200 г/м</option>
+						<option value=3.6>Мелованная бумага 250 г/м</option>
+						<option value=4.5>Мелованная бумага 300 г/м</option>
+					</select>
+
+					<h3>Бумага для обложки</h3>	
+					<select class="form-control" id="selectCoverPaper">
+						<option value=2>Мелованная бумага 135 г/м</option>
+						<option value=2.4>Мелованная бумага 150 г/м</option>
+						<option value=3>Мелованная бумага 200 г/м</option>
+						<option value=3.6>Мелованная бумага 250 г/м</option>
+						<option value=4.5>Мелованная бумага 300 г/м</option>
+					</select>
+					
+					<div class="checkbox">
+						<label>
+						  <input type="checkbox" id="dostavka"> Доставка по Москве (1500 р.)
+						</label>
+					</div>
+					
+					<hr />
+					
+					<button id="submitBook" type="submit" class="btn btn-primary">Рассчитать</button>
+				</form>
+				
+			</div>
+			
+			<div id="Listovki">
+			<h3>Здесь будет расчет под листовки</h3>
+
+				<form>
+				  <div class="form-group">
+					<label for="list_page_width">Ширина страницы</label>
+					<input class="form-control" id="list_page_width" type="text" placeholder="Ширина страницы">
+				  </div>
+				  
+				  <div class="form-group">
+					<label for="list_page_height">Высота страницы</label>
+					<input class="form-control" id="list_page_height" type="text" placeholder="Высота страницы">
+				  </div>
+				  
+				  <div class="form-group">
+					<label for="list_copies_number">Тираж</label>
+					<input class="form-control" id="list_copies_number" type="text" placeholder="Тираж">
+				  </div>
+				  
+				</form>
+				
+			</div>			
+		</div>		
+	</div>
+  </div>
+  
+
+    <!-- jQuery (necessary for Bootstrap's JavaScript plugins) -->
+    <script src="https://ajax.googleapis.com/ajax/libs/jquery/1.11.3/jquery.min.js"></script>
+    <!-- Include all compiled plugins (below), or include individual files as needed -->
+	
+	<!-- Мой скрипт который должен считать цену -->
+	<script src="pricing.js"></script>
+	
+  </body>
+</html>

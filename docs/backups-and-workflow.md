@@ -38,7 +38,7 @@
 ## 2. Репозиторий Git (`Adruzen/maska-print-ru`)
 
 - **Remote `origin`:** `git@github.com:Adruzen/maska-print-ru.git` (ветка `main`).
-- **Что хранится в Git:** документация (`AGENTS.md`, `docs/`, `notes.md`), скрипты и полный код WordPress-сайта в папке `site/` (ядро, плагины, темы — ~`242 МБ`).
+- **Что хранится в Git:** документация (`AGENTS.md`, `docs/`, `notes.md`) и полный код **боевого** сайта (Production) в папке `site/`: ядро WordPress, плагины, темы, а также автономный код в `site/custom/` и `site/test/` (кроме `site/custom/isbn-manager.php`, содержащего открытые пароли к исторической БД, и SQL-дампов `custom/db-backup-*.sql`). Тестовый стенд (Staging) и отдельные ветки под него в Git не хранятся.
 - **Исключения и регламент коммитов:** перечень запрещённых к коммиту файлов задан в `.gitignore`, а обязательный порядок действий до/после изменений (Git + дамп БД + синхронизация `site/`) закреплён в [AGENTS.md](../AGENTS.md).
 
 ---
@@ -87,27 +87,27 @@
      $WP_STAGE search-replace 'http://maska-print.ru' 'http://h906171815.nichost.ru' --all-tables
      ```
 
-### Команды синхронизации (Production ↔ Staging ↔ локальная папка)
+### Команды синхронизации и выкладки (Production ↔ Staging ↔ `./site/`)
 
-1. **Обновить Staging свежей копией с Production (Production → Staging по SSH):**
-   *(Перед запуском убедитесь, что `wp-config.php`, `.htaccess` с Basic Auth, `robots.txt`, `test/` и `mu-plugins/staging-isolation.php` исключены из перезаписи `rsync`, а затем заново перелейте и обновите БД через `search-replace`.)*
+1. **Обновить Staging свежей копией с Production (`Production → Staging` по SSH, без потери `stage_admin`):**
+   *(Скрипт сохраняет конфиг, защиту `.htaccess`, `robots.txt` и почтовую изоляцию Staging, в памяти считывает хэш пароля `stage_admin`, переливает свежий дамп боевой БД в `h906171815_stage`, выполняет `search-replace`, возвращает `stage_admin` и сбрасывает кэш.)*
    ```bash
    ssh maska-host 'bash -se' << 'EOF'
    set -euo pipefail
    PROD_DOCS="/home/h906171815/maska-print.ru/docs"
    STAGE_DOCS="/home/h906171815/h906171815.nichost.ru/docs"
-   WP_STAGE="php -d error_reporting='E_ALL & ~E_DEPRECATED' /usr/bin/wp --path=$STAGE_DOCS"
 
    # 1. Проверка, что Staging привязан строго к h906171815_stage
-   [ "$($WP_STAGE config get DB_NAME)" = "h906171815_stage" ]
+   [ "$(php -d error_reporting='E_ALL & ~E_DEPRECATED' /usr/bin/wp --path="$STAGE_DOCS" config get DB_NAME)" = "h906171815_stage" ]
 
-   # 2. Файлы (сохраняем конфиг, защиту и изоляцию Staging)
+   # 2. Файлы (сохраняем конфиг, защиту и почтовую изоляцию Staging)
    rsync -a --delete \
      --exclude='/wp-config.php' \
      --exclude='/.htaccess' \
      --exclude='/robots.txt' \
      --exclude='/test/' \
      --exclude='/custom/isbn-manager.php' \
+     --exclude='/custom/db-backup-*.sql' \
      --exclude='/wp-content/mu-plugins/staging-isolation.php' \
      --exclude='/*.zip' \
      --exclude='/index.html*' \
@@ -118,28 +118,171 @@
      --exclude='/wp-content/cache/autoptimize/*' \
      "$PROD_DOCS/" "$STAGE_DOCS/"
 
-   # 3. Дамп боевой БД -> БД Staging (прочитав реквизиты обоих wp-config.php в память)
-   # ...далее выполнить search-replace, option update blog_public 0, очистку кэша Autoptimize и wp rewrite flush --hard
+   # 3. Сохранение хэша пароля stage_admin в памяти и переливка боевой БД -> БД Staging
+   STAGE_ADMIN_B64="$(php -r '
+     function parse_wp_db($path) {
+       $c = file_get_contents($path);
+       $out = [];
+       foreach (["DB_NAME", "DB_USER", "DB_PASSWORD", "DB_HOST"] as $k) {
+         if (!preg_match("/define\(\s*[\x27\"]" . $k . "[\x27\"]\s*,\s*[\x27\"]([^\x27\"]*)[\x27\"]\s*\)/", $c, $m)) {
+           fwrite(STDERR, "Missing $k in $path\n"); exit(1);
+         }
+         $out[$k] = $m[1];
+       }
+       return $out;
+     }
+     $prod = parse_wp_db($argv[1]);
+     $stage = parse_wp_db($argv[2]);
+     if ($stage["DB_NAME"] !== "h906171815_stage" || $stage["DB_NAME"] === $prod["DB_NAME"]) {
+       fwrite(STDERR, "Refusing unsafe STAGE DB_NAME: " . $stage["DB_NAME"] . "\n"); exit(1);
+     }
+     $mysqli = new mysqli($stage["DB_HOST"], $stage["DB_USER"], $stage["DB_PASSWORD"], $stage["DB_NAME"]);
+     $mysqli->set_charset("utf8");
+     $res = $mysqli->query("SELECT user_pass, user_email, display_name FROM wp_users WHERE user_login = \x27stage_admin\x27 LIMIT 1");
+     $admin = ($res && $res->num_rows > 0) ? $res->fetch_assoc() : null;
+     $mysqli->close();
+
+     $cmd = sprintf(
+       "MYSQL_PWD=%s mysqldump --no-tablespaces --single-transaction --quick --add-drop-table -h %s -u %s %s | MYSQL_PWD=%s mysql -h %s -u %s %s >/dev/null",
+       escapeshellarg($prod["DB_PASSWORD"]), escapeshellarg($prod["DB_HOST"]), escapeshellarg($prod["DB_USER"]), escapeshellarg($prod["DB_NAME"]),
+       escapeshellarg($stage["DB_PASSWORD"]), escapeshellarg($stage["DB_HOST"]), escapeshellarg($stage["DB_USER"]), escapeshellarg($stage["DB_NAME"])
+     );
+     passthru($cmd, $rc);
+     if ($rc !== 0) exit($rc);
+     if ($admin) echo base64_encode(json_encode($admin));
+   ' "$PROD_DOCS/wp-config.php" "$STAGE_DOCS/wp-config.php")"
+
+   # 4. Замена домена с сохранением PHP-сериализации и запрет индексации
+   php -d error_reporting='E_ALL & ~E_DEPRECATED' /usr/bin/wp --path="$STAGE_DOCS" search-replace 'http://www.maska-print.ru' 'http://h906171815.nichost.ru' --all-tables
+   php -d error_reporting='E_ALL & ~E_DEPRECATED' /usr/bin/wp --path="$STAGE_DOCS" search-replace 'https://www.maska-print.ru' 'http://h906171815.nichost.ru' --all-tables
+   php -d error_reporting='E_ALL & ~E_DEPRECATED' /usr/bin/wp --path="$STAGE_DOCS" search-replace 'https://maska-print.ru' 'http://h906171815.nichost.ru' --all-tables
+   php -d error_reporting='E_ALL & ~E_DEPRECATED' /usr/bin/wp --path="$STAGE_DOCS" search-replace 'http://maska-print.ru' 'http://h906171815.nichost.ru' --all-tables
+   php -d error_reporting='E_ALL & ~E_DEPRECATED' /usr/bin/wp --path="$STAGE_DOCS" option update blog_public 0
+
+   # 5. Восстановление stage_admin с исходным хэшем пароля
+   if [ -n "$STAGE_ADMIN_B64" ]; then
+     STAGE_EMAIL="$(php -r '$a=json_decode(base64_decode($argv[1]),true); echo $a["user_email"];' "$STAGE_ADMIN_B64")"
+     if ! php -d error_reporting='E_ALL & ~E_DEPRECATED' /usr/bin/wp --path="$STAGE_DOCS" user get stage_admin --field=ID >/dev/null 2>&1; then
+       php -d error_reporting='E_ALL & ~E_DEPRECATED' /usr/bin/wp --path="$STAGE_DOCS" user create stage_admin "$STAGE_EMAIL" --role=administrator >/dev/null
+     fi
+     php -r '
+       $c = file_get_contents($argv[1]);
+       foreach (["DB_NAME", "DB_USER", "DB_PASSWORD", "DB_HOST"] as $k) {
+         preg_match("/define\(\s*[\x27\"]" . $k . "[\x27\"]\s*,\s*[\x27\"]([^\x27\"]*)[\x27\"]\s*\)/", $c, $m);
+         $$k = $m[1];
+       }
+       $a = json_decode(base64_decode($argv[2]), true);
+       $mysqli = new mysqli($DB_HOST, $DB_USER, $DB_PASSWORD, $DB_NAME);
+       $mysqli->set_charset("utf8");
+       $stmt = $mysqli->prepare("UPDATE wp_users SET user_pass = ?, display_name = ? WHERE user_login = \x27stage_admin\x27");
+       $stmt->bind_param("ss", $a["user_pass"], $a["display_name"]);
+       $stmt->execute();
+       $mysqli->close();
+     ' "$STAGE_DOCS/wp-config.php" "$STAGE_ADMIN_B64"
+   fi
+
+   # 6. Очистка кэша Autoptimize и обновление правил ЧПУ
+   rm -rf "$STAGE_DOCS/wp-content/cache/autoptimize/"*
+   php -d error_reporting='E_ALL & ~E_DEPRECATED' /usr/bin/wp --path="$STAGE_DOCS" rewrite flush
    EOF
    ```
 
-2. **Синхронизировать код темы между локальной рабочей папкой и Staging (Local ↔ Staging):**
-   *(На локальной NTFS-ФС всегда используйте `-rltz` без `-a`.)*
+2. **Разработка и проверка кода между локальной папкой `site/` и Staging (`Local ↔ Staging`):**
+   - На локальной NTFS-ФС всегда используйте `-rltz` без `-a`.
+   - **ЗАПРЕЩЕНО запускать `rsync --delete` из корня `./site/` в корень сервера (`docs/`)**, чтобы не удалить на сервере `wp-config.php`, `wp-content/uploads/`, `audio/`, `custom/isbn-manager.php` и файлы изоляции Staging. Синхронизируйте только конкретную тему, плагин или файл!
+   - Не коммитьте и не пушьте тестовые правки в `origin/main` до их выкладки на Production.
    ```bash
-   # Скачать изменения темы со Staging в локальный репозиторий (например, в worktree/папку разработки):
-   rsync -rltz --delete maska-host:/home/h906171815/h906171815.nichost.ru/docs/wp-content/themes/poloray/ "./src/themes/poloray/"
-
-   # Загрузить локальные правки темы на Staging для проверки (затем очистить кэш Autoptimize):
-   rsync -rltz --delete "./src/themes/poloray/" maska-host:/home/h906171815/h906171815.nichost.ru/docs/wp-content/themes/poloray/
+   # Загрузить локальные правки темы poloray на Staging для проверки (затем очистить кэш Autoptimize):
+   rsync -rltz --delete "./site/wp-content/themes/poloray/" \
+     maska-host:/home/h906171815/h906171815.nichost.ru/docs/wp-content/themes/poloray/
    ssh maska-host 'rm -rf /home/h906171815/h906171815.nichost.ru/docs/wp-content/cache/autoptimize/*'
+
+   # Скачать изменения темы со Staging обратно в локальную папку кода:
+   rsync -rltz --delete maska-host:/home/h906171815/h906171815.nichost.ru/docs/wp-content/themes/poloray/ \
+     "./site/wp-content/themes/poloray/"
+   ```
+   - **Нюанс работы с `site/custom/` и `site/test/`:**
+     - В Git (`site/custom/`, `site/test/`) хранится **боевой** код (кроме `site/custom/isbn-manager.php` с открытыми паролями к старой БД и дампов `custom/db-backup-*.sql`).
+     - На Staging каталог `docs/test/` закрыт через `docs/test/.htaccess` (`Require all denied`), а прямые вызовы `mail()` в `test/*.php`, `test/calculator.html` и `custom/isbn-manager.php` заменены на логирование. Поэтому статические JS/CSS-файлы (например, `custom/pricing.js`, `custom/calculator.css`) можно переносить пофайлово, но **никогда не копируйте `test/` целиком или `custom/isbn-manager.php` со Staging на Production** — за основу любых правок этих PHP/HTML-файлов берите только боевую версию (`./site/test/` или `backup/$DATE/docs/custom/isbn-manager.php`), сохраняя заглушку почты на Staging и выкладывая на Production чистый боевой вариант без заглушки и без `test/.htaccess`.
+
+3. **Выкладка проверенных изменений на Production (`Staging → Production`):**
+   > [!CAUTION]
+   > **Обязательно перед любой выкладкой на Production:** снимите свежий дамп боевой БД `backup/$DATE/h906171815_db.sql.gz` (команда в разделе 1).
+   >
+   > **Чёрный список (СТРОГО ЗАПРЕЩЕНО переносить со Staging на Production):**
+   > - весь корневой каталог `STAGE_DOCS/` целиком;
+   > - `/wp-config.php`, `/.htaccess`, `/robots.txt`;
+   > - `/wp-content/mu-plugins/staging-isolation.php`;
+   > - пропатченные под заглушку почты `/custom/isbn-manager.php` и `/test/` (включая `/test/.htaccess`);
+   > - дамп тестовой базы данных `h906171815_stage` (в ней тестовый домен, `blog_public = 0`, пользователь `stage_admin` и устаревшие относительно прода данные).
+
+   - **Сценарий А — Изменения кода и файлов (шаблоны темы, CSS/JS, конкретный плагин):**
+     Точечно перенесите только проверенную директорию темы/плагина (или конкретный файл) и сбросьте кэш `Autoptimize`:
+     ```bash
+     # Пример выкладки проверенной темы poloray со Staging на Production:
+     ssh maska-host 'rsync -a --delete \
+       /home/h906171815/h906171815.nichost.ru/docs/wp-content/themes/poloray/ \
+       /home/h906171815/maska-print.ru/docs/wp-content/themes/poloray/ && \
+       rm -rf /home/h906171815/maska-print.ru/docs/wp-content/cache/autoptimize/*'
+     ```
+   - **Сценарий Б — Изменения в базе данных (контент страниц, поля `ACF PRO`, формы `Contact Form 7`, меню, настройки или обновления плагинов):**
+     1. Отработайте и проверьте изменения на Staging, зафиксировав их в виде воспроизводимых команд `wp-cli` (`wp post update`, `wp option update`, `wp plugin update` и т.п.) либо точного пошагового чек-листа действий в `wp-admin`.
+     2. Снимите свежий дамп боевой БД `backup/$DATE/h906171815_db.sql.gz`.
+     3. Убедитесь, что боевой `wp-cli` смотрит в `h906171815_db` (`config get DB_NAME`), и точечно выполните те же команды на Production (с флагом `-d error_reporting='E_ALL & ~E_DEPRECATED'`) либо повторите шаги в боевой `wp-admin` под отдельной учётной записью администратора (не изменяя `admin` и `aventon`).
+     4. Очистите кэш `Autoptimize` (`rm -rf /home/h906171815/maska-print.ru/docs/wp-content/cache/autoptimize/*`), а если менялись типы записей или структура ссылок — выполните `wp rewrite flush`.
+
+4. **Синхронизация кода с боевого сервера в локальный Git (`Production → ./site/`):**
+   *(Выполняется **после** любых успешных файловых изменений на Production — выкладки кода или установки/обновления плагинов на проде — перед коммитом и `git push origin main`.)*
+   ```bash
+   rsync -rltz --delete \
+     --exclude='/.git/' \
+     --exclude='/wp-config.php' \
+     --exclude='/wp-config-local.php' \
+     --exclude='/.env' \
+     --exclude='/.env.*' \
+     --exclude='.htpasswd' \
+     --exclude='*.htpasswd' \
+     --exclude='/audio/' \
+     --exclude='/custom/isbn-manager.php' \
+     --exclude='/wp-content/uploads/' \
+     --exclude='/wp-content/cache/' \
+     --exclude='/wp-content/upgrade/' \
+     --exclude='/wp-content/upgrade-temp-backup/' \
+     --exclude='/wp-content/backup*/' \
+     --exclude='/wp-content/wflogs/' \
+     --exclude='/wp-content/debug.log' \
+     --exclude='/wp-content/mu-plugins/staging-isolation.php' \
+     --exclude='*.sql' \
+     --exclude='*.sql.gz' \
+     --exclude='*.zip' \
+     --exclude='*.tar.gz' \
+     --exclude='*.log' \
+     --exclude='*.tmp' \
+     maska-host:/home/h906171815/maska-print.ru/docs/ "./site/"
    ```
 
-3. **Выложить проверенные изменения со Staging на Production (Staging → Production):**
-   *(Выполнять **только после снятия свежего бэкапа Production** из раздела 1 и проверки изменений на Staging!)*
+---
+
+## 4. Аварийный откат Production (Rollback)
+
+Если после выкладки или обновления плагина боевой сайт работает некорректно, выполните откат к предрелизному снимку `backup/$DATE/`:
+
+1. **Откат боевой базы данных `h906171815_db` из `backup/$DATE/h906171815_db.sql.gz`:**
+   *(Восстановление идёт напрямую через `mysql` со строгой проверкой `DB_NAME = h906171815_db`, без `wp db import`.)*
    ```bash
-   # Пример переноса проверенной темы poloray на боевой сайт и сброса кэша Autoptimize:
-   ssh maska-host 'rsync -a --delete \
-     /home/h906171815/h906171815.nichost.ru/docs/wp-content/themes/poloray/ \
-     /home/h906171815/maska-print.ru/docs/wp-content/themes/poloray/ && \
-     rm -rf /home/h906171815/maska-print.ru/docs/wp-content/cache/autoptimize/*'
+   DATE="ГГГГ-ММ-ДД" # дата предрелизного бэкапа в папке backup/
+   gunzip -c "backup/$DATE/h906171815_db.sql.gz" | ssh maska-host 'php -r "
+     \$c = file_get_contents(\"/home/h906171815/maska-print.ru/docs/wp-config.php\");
+     foreach ([\"DB_NAME\",\"DB_USER\",\"DB_PASSWORD\",\"DB_HOST\"] as \$k) {
+       preg_match(\"/define\(\s*[\x27\\\"]\" . \$k . \"[\x27\\\"]\s*,\s*[\x27\\\"]([^\x27\\\"]*)[\x27\\\"]\s*\)/\", \$c, \$m);
+       echo \$k . \"=\" . escapeshellarg(\$m[1]) . \"\n\";
+     }
+   " > /tmp/.wp_db_env_$$ && . /tmp/.wp_db_env_$$ && rm -f /tmp/.wp_db_env_$$ && [ "$DB_NAME" = "h906171815_db" ] && MYSQL_PWD="$DB_PASSWORD" mysql -h "$DB_HOST" -u "$DB_USER" "$DB_NAME"'
+   ```
+2. **Откат файлов затронутой темы или плагина и сброс кэша `Autoptimize`:**
+   ```bash
+   # Пример отката темы poloray из локального бэкапа backup/$DATE/docs/ (либо из чистого ./site/ в Git):
+   rsync -rltz --delete "backup/$DATE/docs/wp-content/themes/poloray/" \
+     maska-host:/home/h906171815/maska-print.ru/docs/wp-content/themes/poloray/
+   ssh maska-host 'rm -rf /home/h906171815/maska-print.ru/docs/wp-content/cache/autoptimize/*'
    ```

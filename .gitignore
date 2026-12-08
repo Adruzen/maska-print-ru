@@ -1,6 +1,7 @@
 # Backups, database dumps & archives
 backup/
 Archive/
+tasks-archive/
 *.sql
 *.sql.gz
 *.zip
@@ -30,8 +31,8 @@ site/wp-content/backup*/
 site/wp-content/wflogs/
 site/wp-content/debug.log
 site/audio/
-site/custom/
-site/test/
+site/custom/isbn-manager.php
+site/wp-content/mu-plugins/staging-isolation.php
 
 # Logs & temporary files
 *.log

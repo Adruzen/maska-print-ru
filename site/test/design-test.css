@@ -1,0 +1,54 @@
+.test_design {
+
+}
+
+.test_design img {
+   position: absolute;
+   left: 50%;
+
+   -webkit-transform: translateX(-50%);
+}
+
+ .wrapper {
+	
+}
+
+#content{
+	background-color: #f3f3f3 !important;
+}
+
+.calc_form {
+	color: #394753;
+	
+	font-size: 1.3em;
+	background-color: #fff;
+	padding: 20px;
+	border-radius: 10px;
+	box-shadow: 1px 1px 6px #999;
+
+}
+
+.calc_form p {
+	font-family: "Roboto Slab", sans-serif;
+	text-align: center;
+	margin: 20px 0px 0px 0px !important;
+}
+
+.calc_form .calc_help {
+	font-family: "Roboto", sans-serif;
+	margin: 0px !important;
+	font-size: 0.8em;
+	font-style: italic;
+	font-weight: bold;
+	color: #b42a31;
+}
+
+.calc_form fieldset {
+	margin: 40px 0px 40px 0px;
+	padding: 40px 0px 40px 0px;
+	border-bottom: 1px solid #bbb;
+}
+
+.calc_form select {
+	text-align: center;
+}

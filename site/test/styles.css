@@ -1,0 +1,53 @@
+.mrg-top-50 {
+margin-top:50px;
+}
+		
+.mrg-top-150 {
+margin-top:150px;
+}
+		
+.mrg-bot-150 {
+margin-bottom:150px;
+}
+		
+.height-500 {
+height:300px;
+}
+		
+#KBS {
+background-color:red;
+}
+	
+.textfield  {
+margin-top:10px;
+}
+
+label{
+font-weight: normal;
+}
+
+.form-superGroup{
+margin-bottom:100px;
+border: 4px solid black; 
+}
+
+.border{
+border: 4px solid black; 
+}
+
+.nopadding{
+padding:0;
+}
+
+.nomargin{
+margin:0;
+}
+
+
+.nopaddingLeft{
+padding-left : 0;
+}
+
+.nopaddingRight{
+padding-right : 0;
+}
