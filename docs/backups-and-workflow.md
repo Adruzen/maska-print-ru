@@ -18,7 +18,7 @@
    *(На виртуальном хостинге RU-CENTER у пользователя БД нет глобальной привилегии `PROCESS`, поэтому флаг `--no-tablespaces` предотвращает лишнее предупреждение в `stderr`.)*
    ```bash
    DATE=$(date +%F)
-   mkdir -p "backup/$DATE/docs"
+   mkdir -p "backup/$DATE"
    ssh maska-host 'php -r "
      \$c = file_get_contents(\"/home/h906171815/maska-print.ru/docs/wp-config.php\");
      foreach ([\"DB_NAME\",\"DB_USER\",\"DB_PASSWORD\",\"DB_HOST\"] as \$k) {
@@ -27,9 +27,10 @@
      }
    " > /tmp/.wp_db_env_$$ && . /tmp/.wp_db_env_$$ && rm -f /tmp/.wp_db_env_$$ && MYSQL_PWD="$DB_PASSWORD" mysqldump --no-tablespaces --single-transaction --quick --add-drop-table -h "$DB_HOST" -u "$DB_USER" "$DB_NAME" | gzip -c' > "backup/$DATE/h906171815_db.sql.gz"
    ```
-2. **Синхронизация файлов с сервера на локальный NTFS-диск:**
-   *(Рабочая папка расположена на NTFS-разделе `/media/alex/Хранилище 3Гб/...`, поэтому используется `-rltz` вместо `-a`, чтобы `rsync` не пытался менять POSIX-владельцев/права на NTFS.)*
+2. **Полная синхронизация файлов с сервера на локальный NTFS-диск (при снятии полного снапшота, включая медиафайлы):**
+   *(Рабочая папка расположена на NTFS-разделе `/run/media/alex/Хранилище 3Гб/...`, поэтому используется `-rltz` вместо `-a`, чтобы `rsync` не пытался менять POSIX-владельцев/права на NTFS.)*
    ```bash
+   mkdir -p "backup/$DATE/docs"
    rsync -rltz --delete maska-host:/home/h906171815/maska-print.ru/docs/ "backup/$DATE/docs/"
    ```
 
@@ -86,6 +87,8 @@
      $WP_STAGE search-replace 'https://maska-print.ru' 'http://h906171815.nichost.ru' --all-tables
      $WP_STAGE search-replace 'http://maska-print.ru' 'http://h906171815.nichost.ru' --all-tables
      ```
+3. **Визуальная проверка фронтенда и `wp-admin` через `/browser`:**
+   - Тестовый стенд закрыт HTTP Basic Auth (логин `staging`), а пароли Basic Auth и `stage_admin` в открытом виде не хранятся в репозитории (на сервере только хэши). Поэтому визуальная и функциональная проверка веб-страниц, форм и `wp-admin` выполняется через `/browser` (если в начале задачи на изменение сайта `/browser` не подключён — агент обязан прежде всего напомнить об этом пользователю).
 
 ### Команды синхронизации и выкладки (Production ↔ Staging ↔ `./site/`)
 
@@ -188,12 +191,12 @@
    ```
 
 2. **Разработка и проверка кода между локальной папкой `site/` и Staging (`Local ↔ Staging`):**
-   - На локальной NTFS-ФС всегда используйте `-rltz` без `-a`.
+   - На локальной NTFS-ФС всегда используйте `-rltz` без `-a`. При отправке файлов **с локального NTFS на Linux-сервер** (`Local → Staging` или `Local → Production`) обязательно добавляйте `--chmod=D755,F644`, чтобы новые папки и файлы (`.php`, `.css`, `.js` и др.) получали штатные серверные права `755`/`644`, а не маску `0777` с NTFS.
    - **ЗАПРЕЩЕНО запускать `rsync --delete` из корня `./site/` в корень сервера (`docs/`)**, чтобы не удалить на сервере `wp-config.php`, `wp-content/uploads/`, `audio/`, `custom/isbn-manager.php` и файлы изоляции Staging. Синхронизируйте только конкретную тему, плагин или файл!
    - Не коммитьте и не пушьте тестовые правки в `origin/main` до их выкладки на Production.
    ```bash
    # Загрузить локальные правки темы poloray на Staging для проверки (затем очистить кэш Autoptimize):
-   rsync -rltz --delete "./site/wp-content/themes/poloray/" \
+   rsync -rltz --chmod=D755,F644 --delete "./site/wp-content/themes/poloray/" \
      maska-host:/home/h906171815/h906171815.nichost.ru/docs/wp-content/themes/poloray/
    ssh maska-host 'rm -rf /home/h906171815/h906171815.nichost.ru/docs/wp-content/cache/autoptimize/*'
 
@@ -214,6 +217,7 @@
    > - `/wp-config.php`, `/.htaccess`, `/robots.txt`;
    > - `/wp-content/mu-plugins/staging-isolation.php`;
    > - пропатченные под заглушку почты `/custom/isbn-manager.php` и `/test/` (включая `/test/.htaccess`);
+   > - папку `/wp-content/uploads/` прямым копированием файлов без регистрации вложений в боевой БД (см. Сценарий В ниже);
    > - дамп тестовой базы данных `h906171815_stage` (в ней тестовый домен, `blog_public = 0`, пользователь `stage_admin` и устаревшие относительно прода данные).
 
    - **Сценарий А — Изменения кода и файлов (шаблоны темы, CSS/JS, конкретный плагин):**
@@ -230,6 +234,16 @@
      2. Снимите свежий дамп боевой БД `backup/$DATE/h906171815_db.sql.gz`.
      3. Убедитесь, что боевой `wp-cli` смотрит в `h906171815_db` (`config get DB_NAME`), и точечно выполните те же команды на Production (с флагом `-d error_reporting='E_ALL & ~E_DEPRECATED'`) либо повторите шаги в боевой `wp-admin` под отдельной учётной записью администратора (не изменяя `admin` и `aventon`).
      4. Очистите кэш `Autoptimize` (`rm -rf /home/h906171815/maska-print.ru/docs/wp-content/cache/autoptimize/*`), а если менялись типы записей или структура ссылок — выполните `wp rewrite flush`.
+   - **Сценарий В — Добавление или замена медиафайлов (`wp-content/uploads/` и `audio/`):**
+     - Папки `wp-content/uploads/` и `audio/` исключены из Git (`.gitignore`). В WordPress файлы в `wp-content/uploads/` привязаны к записям `attachment` в `wp_posts` и `wp_postmeta` (`ID` вложения, сгенерированные миниатюры, ссылки в полях `ACF PRO`).
+     - **Не переносите новые файлы `wp-content/uploads/` простым копированием (`rsync`) со Staging на Production** — без записи в боевой БД файлы не появятся в Медиабиблиотеке, не создадутся миниатюры, а `attachment ID` со Staging не совпадут с боевой базой.
+     - **Штатный перенос медиафайлов WordPress:** после проверки на Staging загрузите исходные файлы на Production через Медиабиблиотеку боевой `wp-admin` (с помощью `/browser`) либо импортируйте через `wp-cli`:
+       ```bash
+       php -d error_reporting='E_ALL & ~E_DEPRECATED' /usr/bin/wp \
+         --path=/home/h906171815/maska-print.ru/docs media import /путь/к/файлу.jpg --porcelain
+       ```
+       Затем подставьте полученный боевой `attachment ID` / боевой URL (`http://maska-print.ru/wp-content/uploads/...`) в контент страницы или поля `ACF PRO` и очистите кэш `Autoptimize`.
+     - **Статические файлы в `audio/`** (подключаемые по прямому URL вне Медиабиблиотеки WP): загружаются точечно по конкретному файлу в `/home/h906171815/maska-print.ru/docs/audio/` без `--delete` (с флагом `--chmod=D755,F644` при отправке с локального NTFS).
 
 4. **Синхронизация кода с боевого сервера в локальный Git (`Production → ./site/`):**
    *(Выполняется **после** любых успешных файловых изменений на Production — выкладки кода или установки/обновления плагинов на проде — перед коммитом и `git push origin main`.)*
@@ -280,9 +294,21 @@
    " > /tmp/.wp_db_env_$$ && . /tmp/.wp_db_env_$$ && rm -f /tmp/.wp_db_env_$$ && [ "$DB_NAME" = "h906171815_db" ] && MYSQL_PWD="$DB_PASSWORD" mysql -h "$DB_HOST" -u "$DB_USER" "$DB_NAME"'
    ```
 2. **Откат файлов затронутой темы или плагина и сброс кэша `Autoptimize`:**
-   ```bash
-   # Пример отката темы poloray из локального бэкапа backup/$DATE/docs/ (либо из чистого ./site/ в Git):
-   rsync -rltz --delete "backup/$DATE/docs/wp-content/themes/poloray/" \
-     maska-host:/home/h906171815/maska-print.ru/docs/wp-content/themes/poloray/
-   ssh maska-host 'rm -rf /home/h906171815/maska-print.ru/docs/wp-content/cache/autoptimize/*'
-   ```
+   - *Важно:* если перед выкладкой снимался только дамп БД (`backup/$DATE/h906171815_db.sql.gz`) без полного файлового снапшота, папки `backup/$DATE/docs/` за эту дату **нет** — откатывать код следует из чистого эталона Production в Git (`HEAD` в `./site/`) либо из последнего полного файлового бэкапа `backup/<ДАТА_ПОЛНОГО_БЭКАПА>/docs/`.
+   - **Вариант А (основной — откат из эталонного боевого кода в Git `./site/`):**
+     *(Если в `./site/` остались незакоммиченные локальные правки, предварительно сохраните их в `git stash` и сбросьте откатываемую директорию к `HEAD`, чтобы не отправить на прод незавершённый код.)*
+     ```bash
+     git checkout HEAD -- "./site/wp-content/themes/poloray/"
+     rsync -rltz --chmod=D755,F644 --delete "./site/wp-content/themes/poloray/" \
+       maska-host:/home/h906171815/maska-print.ru/docs/wp-content/themes/poloray/
+     ssh maska-host 'rm -rf /home/h906171815/maska-print.ru/docs/wp-content/cache/autoptimize/*'
+     ```
+   - **Вариант Б (из полного файлового снапшота `backup/$FULL_DATE/docs/`, если он реально снимался):**
+     *(Перед запуском проверяется, что каталог в бэкапе существует и не пуст, чтобы `rsync --delete` не удалил файлы на сервере.)*
+     ```bash
+     FULL_DATE="2026-12-08" # дата последнего ПОЛНОГО файлового бэкапа
+     test -n "$(ls -A "backup/$FULL_DATE/docs/wp-content/themes/poloray/" 2>/dev/null)" && \
+     rsync -rltz --chmod=D755,F644 --delete "backup/$FULL_DATE/docs/wp-content/themes/poloray/" \
+       maska-host:/home/h906171815/maska-print.ru/docs/wp-content/themes/poloray/ && \
+     ssh maska-host 'rm -rf /home/h906171815/maska-print.ru/docs/wp-content/cache/autoptimize/*'
+     ```
