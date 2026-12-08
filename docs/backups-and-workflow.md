@@ -14,22 +14,39 @@
 
 ### Как снять свежую резервную копию по SSH (`maska-host`)
 
-1. **Чистый дамп боевой БД (`mysqldump` без PHP-предупреждений):**
-   *(На виртуальном хостинге RU-CENTER у пользователя БД нет глобальной привилегии `PROCESS`, поэтому флаг `--no-tablespaces` предотвращает лишнее предупреждение в `stderr`.)*
+1. **Чистый дамп боевой БД (`mysqldump` без PHP-предупреждений, с меткой времени и защитой от битого архива):**
+   *(На виртуальном хостинге RU-CENTER у пользователя БД нет глобальной привилегии `PROCESS`, поэтому флаг `--no-tablespaces` предотвращает лишнее предупреждение в `stderr`. Метка времени `ЧЧММСС` и запись через `.tmp` с `pipefail` гарантируют, что дамп не перезапишет более ранние снимки за тот же день и не создаст пустой `.gz` при ошибке сети/БД.)*
    ```bash
-   DATE=$(date +%F)
-   mkdir -p "backup/$DATE"
-   ssh maska-host 'php -r "
-     \$c = file_get_contents(\"/home/h906171815/maska-print.ru/docs/wp-config.php\");
-     foreach ([\"DB_NAME\",\"DB_USER\",\"DB_PASSWORD\",\"DB_HOST\"] as \$k) {
-       preg_match(\"/define\(\s*[\x27\\\"]\" . \$k . \"[\x27\\\"]\s*,\s*[\x27\\\"]([^\x27\\\"]*)[\x27\\\"]\s*\)/\", \$c, \$m);
-       echo \$k . \"=\" . escapeshellarg(\$m[1]) . \"\n\";
+   (
+     set -euo pipefail
+     DATE=$(date +%F)
+     STAMP=$(date +%H%M%S)
+     DUMP_FILE="backup/$DATE/h906171815_db_${STAMP}.sql.gz"
+     mkdir -p "backup/$DATE"
+     trap 'rm -f "${DUMP_FILE}.tmp"' EXIT
+     ssh maska-host 'bash -se' << 'EOF' > "${DUMP_FILE}.tmp"
+   set -euo pipefail
+   DB_ENV="$(php -r '
+     $c = file_get_contents("/home/h906171815/maska-print.ru/docs/wp-config.php");
+     foreach (["DB_NAME", "DB_USER", "DB_PASSWORD", "DB_HOST"] as $k) {
+       if (!preg_match("/define\(\s*[\x27\"]" . $k . "[\x27\"]\s*,\s*[\x27\"]([^\x27\"]*)[\x27\"]\s*\)/", $c, $m)) {
+         fwrite(STDERR, "Missing $k in wp-config.php\n"); exit(1);
+       }
+       echo $k . "=" . escapeshellarg($m[1]) . "\n";
      }
-   " > /tmp/.wp_db_env_$$ && . /tmp/.wp_db_env_$$ && rm -f /tmp/.wp_db_env_$$ && MYSQL_PWD="$DB_PASSWORD" mysqldump --no-tablespaces --single-transaction --quick --add-drop-table -h "$DB_HOST" -u "$DB_USER" "$DB_NAME" | gzip -c' > "backup/$DATE/h906171815_db.sql.gz"
+   ')"
+   eval "$DB_ENV"
+   MYSQL_PWD="$DB_PASSWORD" mysqldump --no-tablespaces --single-transaction --quick --add-drop-table \
+     -h "$DB_HOST" -u "$DB_USER" "$DB_NAME" | gzip -c
+   EOF
+     mv "${DUMP_FILE}.tmp" "$DUMP_FILE"
+     ls -lh "$DUMP_FILE"
+   )
    ```
 2. **Полная синхронизация файлов с сервера на локальный NTFS-диск (при снятии полного снапшота, включая медиафайлы):**
    *(Рабочая папка расположена на NTFS-разделе `/run/media/alex/Хранилище 3Гб/...`, поэтому используется `-rltz` вместо `-a`, чтобы `rsync` не пытался менять POSIX-владельцев/права на NTFS.)*
    ```bash
+   DATE=$(date +%F)
    mkdir -p "backup/$DATE/docs"
    rsync -rltz --delete maska-host:/home/h906171815/maska-print.ru/docs/ "backup/$DATE/docs/"
    ```
@@ -81,11 +98,13 @@
 2. **Замена домена в БД только с сохранением PHP-сериализации:**
    - В WordPress (тема `poloray`, виджеты, поля `ACF PRO`) URL хранятся в сериализованных строках `s:N:"..."`. **ЗАПРЕЩЕНО менять домен в `.sql` через `sed` или SQL `REPLACE()`** — используйте только WP-CLI `search-replace` (всегда с подавлением `E_DEPRECATED` в PHP 8.2):
      ```bash
-     WP_STAGE="php -d error_reporting='E_ALL & ~E_DEPRECATED' /usr/bin/wp --path=/home/h906171815/h906171815.nichost.ru/docs"
-     $WP_STAGE search-replace 'http://www.maska-print.ru' 'http://h906171815.nichost.ru' --all-tables
-     $WP_STAGE search-replace 'https://www.maska-print.ru' 'http://h906171815.nichost.ru' --all-tables
-     $WP_STAGE search-replace 'https://maska-print.ru' 'http://h906171815.nichost.ru' --all-tables
-     $WP_STAGE search-replace 'http://maska-print.ru' 'http://h906171815.nichost.ru' --all-tables
+     wp_stage() {
+       php -d error_reporting='E_ALL & ~E_DEPRECATED' /usr/bin/wp --path=/home/h906171815/h906171815.nichost.ru/docs "$@"
+     }
+     wp_stage search-replace 'http://www.maska-print.ru' 'http://h906171815.nichost.ru' --all-tables
+     wp_stage search-replace 'https://www.maska-print.ru' 'http://h906171815.nichost.ru' --all-tables
+     wp_stage search-replace 'https://maska-print.ru' 'http://h906171815.nichost.ru' --all-tables
+     wp_stage search-replace 'http://maska-print.ru' 'http://h906171815.nichost.ru' --all-tables
      ```
 3. **Визуальная проверка фронтенда и `wp-admin` через `/browser`:**
    - Тестовый стенд закрыт HTTP Basic Auth (логин `staging`), а пароли Basic Auth и `stage_admin` в открытом виде не хранятся в репозитории (на сервере только хэши). Поэтому визуальная и функциональная проверка веб-страниц, форм и `wp-admin` выполняется через `/browser` (если в начале задачи на изменение сайта `/browser` не подключён — агент обязан прежде всего напомнить об этом пользователю).
@@ -210,7 +229,7 @@
 
 3. **Выкладка проверенных изменений на Production (`Staging → Production`):**
    > [!CAUTION]
-   > **Обязательно перед любой выкладкой на Production:** снимите свежий дамп боевой БД `backup/$DATE/h906171815_db.sql.gz` (команда в разделе 1).
+   > **Обязательно перед любой выкладкой на Production:** снимите свежий дамп боевой БД `backup/$DATE/h906171815_db_<ЧЧММСС>.sql.gz` (команда в разделе 1).
    >
    > **Чёрный список (СТРОГО ЗАПРЕЩЕНО переносить со Staging на Production):**
    > - весь корневой каталог `STAGE_DOCS/` целиком;
@@ -231,7 +250,7 @@
      ```
    - **Сценарий Б — Изменения в базе данных (контент страниц, поля `ACF PRO`, формы `Contact Form 7`, меню, настройки или обновления плагинов):**
      1. Отработайте и проверьте изменения на Staging, зафиксировав их в виде воспроизводимых команд `wp-cli` (`wp post update`, `wp option update`, `wp plugin update` и т.п.) либо точного пошагового чек-листа действий в `wp-admin`.
-     2. Снимите свежий дамп боевой БД `backup/$DATE/h906171815_db.sql.gz`.
+     2. Снимите свежий дамп боевой БД `backup/$DATE/h906171815_db_<ЧЧММСС>.sql.gz` (команда в разделе 1).
      3. Убедитесь, что боевой `wp-cli` смотрит в `h906171815_db` (`config get DB_NAME`), и точечно выполните те же команды на Production (с флагом `-d error_reporting='E_ALL & ~E_DEPRECATED'`) либо повторите шаги в боевой `wp-admin` под отдельной учётной записью администратора (не изменяя `admin` и `aventon`).
      4. Очистите кэш `Autoptimize` (`rm -rf /home/h906171815/maska-print.ru/docs/wp-content/cache/autoptimize/*`), а если менялись типы записей или структура ссылок — выполните `wp rewrite flush`.
    - **Сценарий В — Добавление или замена медиафайлов (`wp-content/uploads/` и `audio/`):**
@@ -246,14 +265,14 @@
      - **Статические файлы в `audio/`** (подключаемые по прямому URL вне Медиабиблиотеки WP): загружаются точечно по конкретному файлу в `/home/h906171815/maska-print.ru/docs/audio/` без `--delete` (с флагом `--chmod=D755,F644` при отправке с локального NTFS).
 
 4. **Синхронизация кода с боевого сервера в локальный Git (`Production → ./site/`):**
-   *(Выполняется **после** любых успешных файловых изменений на Production — выкладки кода или установки/обновления плагинов на проде — перед коммитом и `git push origin main`.)*
+   - **До начала новой задачи (сухая сверка):** запустите эту же команду с добавлением флагов `--dry-run --itemize-changes` (сразу после `-rltz`), чтобы убедиться, что за время между сессиями владельцы сайта не обновили файлы/плагины напрямую на боевом сервере.
+   - **После любых успешных файловых изменений на Production** (выкладки кода или установки/обновления плагинов на проде): запустите без `--dry-run` перед коммитом и `git push origin main`, чтобы `./site/` 1-в-1 соответствовал Production.
    ```bash
    rsync -rltz --delete \
      --exclude='/.git/' \
      --exclude='/wp-config.php' \
      --exclude='/wp-config-local.php' \
-     --exclude='/.env' \
-     --exclude='/.env.*' \
+     --exclude='.env*' \
      --exclude='.htpasswd' \
      --exclude='*.htpasswd' \
      --exclude='/audio/' \
@@ -279,22 +298,31 @@
 
 ## 4. Аварийный откат Production (Rollback)
 
-Если после выкладки или обновления плагина боевой сайт работает некорректно, выполните откат к предрелизному снимку `backup/$DATE/`:
+Если после выкладки или обновления плагина боевой сайт работает некорректно, выполните откат к предрелизному снимку в `backup/`:
 
-1. **Откат боевой базы данных `h906171815_db` из `backup/$DATE/h906171815_db.sql.gz`:**
-   *(Восстановление идёт напрямую через `mysql` со строгой проверкой `DB_NAME = h906171815_db`, без `wp db import`.)*
+1. **Откат боевой базы данных `h906171815_db` из предрелизного дампа `DUMP_FILE`:**
+   *(Восстановление идёт напрямую через `mysql` со строгой проверкой `DB_NAME = h906171815_db`, без `wp db import` и без временных файлов в `/tmp`.)*
    ```bash
-   DATE="ГГГГ-ММ-ДД" # дата предрелизного бэкапа в папке backup/
-   gunzip -c "backup/$DATE/h906171815_db.sql.gz" | ssh maska-host 'php -r "
-     \$c = file_get_contents(\"/home/h906171815/maska-print.ru/docs/wp-config.php\");
-     foreach ([\"DB_NAME\",\"DB_USER\",\"DB_PASSWORD\",\"DB_HOST\"] as \$k) {
-       preg_match(\"/define\(\s*[\x27\\\"]\" . \$k . \"[\x27\\\"]\s*,\s*[\x27\\\"]([^\x27\\\"]*)[\x27\\\"]\s*\)/\", \$c, \$m);
-       echo \$k . \"=\" . escapeshellarg(\$m[1]) . \"\n\";
-     }
-   " > /tmp/.wp_db_env_$$ && . /tmp/.wp_db_env_$$ && rm -f /tmp/.wp_db_env_$$ && [ "$DB_NAME" = "h906171815_db" ] && MYSQL_PWD="$DB_PASSWORD" mysql -h "$DB_HOST" -u "$DB_USER" "$DB_NAME"'
+   (
+     set -euo pipefail
+     DUMP_FILE="backup/ГГГГ-ММ-ДД/h906171815_db_ЧЧММСС.sql.gz" # путь к предрелизному дампу в backup/
+     test -s "$DUMP_FILE"
+     gunzip -c "$DUMP_FILE" | ssh maska-host 'php -r '\''
+       $c = file_get_contents("/home/h906171815/maska-print.ru/docs/wp-config.php");
+       foreach (["DB_NAME", "DB_USER", "DB_PASSWORD", "DB_HOST"] as $k) {
+         if (!preg_match("/define\(\s*[\x27\"]" . $k . "[\x27\"]\s*,\s*[\x27\"]([^\x27\"]*)[\x27\"]\s*\)/", $c, $m)) exit(1);
+         $$k = $m[1];
+       }
+       if ($DB_NAME !== "h906171815_db") { fwrite(STDERR, "Wrong DB_NAME: $DB_NAME\n"); exit(1); }
+       $cmd = sprintf("MYSQL_PWD=%s mysql -h %s -u %s %s",
+         escapeshellarg($DB_PASSWORD), escapeshellarg($DB_HOST), escapeshellarg($DB_USER), escapeshellarg($DB_NAME));
+       passthru($cmd, $rc);
+       exit($rc);
+     '\'''
+   )
    ```
 2. **Откат файлов затронутой темы или плагина и сброс кэша `Autoptimize`:**
-   - *Важно:* если перед выкладкой снимался только дамп БД (`backup/$DATE/h906171815_db.sql.gz`) без полного файлового снапшота, папки `backup/$DATE/docs/` за эту дату **нет** — откатывать код следует из чистого эталона Production в Git (`HEAD` в `./site/`) либо из последнего полного файлового бэкапа `backup/<ДАТА_ПОЛНОГО_БЭКАПА>/docs/`.
+   - *Важно:* если перед выкладкой снимался только дамп БД (`backup/$DATE/h906171815_db_<ЧЧММСС>.sql.gz`) без полного файлового снапшота, папки `backup/$DATE/docs/` за эту дату **нет** — откатывать код следует из чистого эталона Production в Git (`HEAD` в `./site/`) либо из последнего полного файлового бэкапа `backup/<ДАТА_ПОЛНОГО_БЭКАПА>/docs/`.
    - **Вариант А (основной — откат из эталонного боевого кода в Git `./site/`):**
      *(Если в `./site/` остались незакоммиченные локальные правки, предварительно сохраните их в `git stash` и сбросьте откатываемую директорию к `HEAD`, чтобы не отправить на прод незавершённый код.)*
      ```bash

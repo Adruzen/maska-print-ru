@@ -8,8 +8,7 @@ tasks-archive/
 *.tar.gz
 
 # Secrets & environment
-.env
-.env.*
+.env*
 wp-config.php
 wp-config-local.php
 .htpasswd
